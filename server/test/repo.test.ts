@@ -89,13 +89,16 @@ describe('Repo', () => {
     expect(r[0].clientPhone).toBe('79640119119');
   });
 
-  it('dueReminders and markReminded', async () => {
+  it('dueReminders (with or without Telegram) and claimReminder', async () => {
     const a = await repo.insertBooking(newBooking({ telegramId: '5' }));
-    await repo.insertBooking(newBooking({ telegramId: null }));
+    const web = await repo.insertBooking(newBooking({ telegramId: null }));
     await repo.insertBooking(newBooking({ telegramId: '6', status: 'cancelled_client' }));
     await repo.insertBooking(newBooking({ telegramId: '7', date: '2026-12-06' }));
-    expect((await repo.dueReminders('2026-12-05')).map((x) => x.id)).toEqual([a.id]);
-    await repo.markReminded(a.id);
+    expect((await repo.dueReminders('2026-12-05')).map((x) => x.id)).toEqual([a.id, web.id]);
+    expect(await repo.claimReminder(a.id)).toBe(true);
+    expect(await repo.claimReminder(a.id)).toBe(false);
+    await repo.markReminded(web.id);
+    expect(await repo.claimReminder(web.id)).toBe(false);
     expect(await repo.dueReminders('2026-12-05')).toEqual([]);
   });
 

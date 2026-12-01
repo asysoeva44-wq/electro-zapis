@@ -202,6 +202,15 @@ describe('BookingService cancel', () => {
     expect(ns.at(-1)!.text).toBe('🚫 Клиентка отменила: Анна, сб 5 дек 14:00, Мастер 2');
   });
 
+  it('cancelByClient rejects a booking that already started', async () => {
+    await repo.upsertShift({ masterId: 1, date: '2026-12-01', startMin: 540, endMin: 1260 });
+    const b = await repo.insertBooking(raw({ date: '2026-12-01', startMin: 690, clientPhone: '+79640119119' }));
+    const e = await rejection(service.cancelByClient(b.id, '+79640119119'));
+    expect(e.code).toBe('validation');
+    expect(e.message).toBe('Эту запись уже нельзя отменить');
+    expect((await repo.bookingById(b.id))!.status).toBe('active');
+  });
+
   it('cancelByClient with another phone → forbidden', async () => {
     const b = await service.create(input());
     expect((await rejection(service.cancelByClient(b.id, '+7 900 000-00-00'))).code).toBe('forbidden');
@@ -223,6 +232,34 @@ describe('BookingService cancel', () => {
 });
 
 describe('BookingService.reassign', () => {
+  it('rejects a target master who does not do male epilation, or is inactive', async () => {
+    const b = await service.create(input({ zones: ['male'] }));
+    const e = await rejection(service.reassign(b.id, { masterId: 3 }));
+    expect(e.code).toBe('validation');
+    expect(e.message).toBe('Этот мастер не делает мужскую эпиляцию');
+    const plain = await service.create(input({ startMin: 960 }));
+    await repo.updateMaster(4, { active: false });
+    expect((await rejection(service.reassign(plain.id, { masterId: 4 }))).code).toBe('validation');
+    expect((await repo.bookingById(b.id))!.masterId).toBe(2);
+  });
+
+  it('moving the primary replaces a second master who is off shift', async () => {
+    await repo.deleteShift(3, DATE);
+    const b = await repo.insertBooking(raw({ masterId: 1, secondMasterId: 3, startMin: 840, telegramId: '555' }));
+    const r = await service.reassign(b.id, { masterId: 2 });
+    expect(r.masterId).toBe(2);
+    expect([1, 4, 5]).toContain(r.secondMasterId); // any on-shift free master except the new primary
+    expect(r.forced).toBe(false);
+  });
+
+  it('a cancelled booking cannot be reassigned and nobody is notified', async () => {
+    const b = await service.create(input());
+    await service.cancelBySalon(b.id);
+    const before = sender.calls.length;
+    expect((await rejection(service.reassign(b.id, { masterId: 3 }))).code).toBe('validation');
+    expect(sender.calls.length).toBe(before);
+  });
+
   it('moves to a free master and notifies the client', async () => {
     const b = await service.create(input());
     const r = await service.reassign(b.id, { masterId: 3 });

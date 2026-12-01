@@ -118,6 +118,32 @@ describe('ScheduleService.replacements and bulkReassign', () => {
     expect(list[0].candidates).toEqual([2, 4]);
   });
 
+  it('both four-hands masters lose the shift: candidates exist and bulkReassign picks a new second', async () => {
+    const b = await repo.insertBooking(raw({ secondMasterId: 2 }));
+    await schedule.setShift(1, DATE, null);
+    const { affected } = await schedule.setShift(2, DATE, null);
+    expect(affected.map((x) => x.id)).toEqual([b.id]);
+    const list = await schedule.replacements('2026-12-01');
+    expect(list[0].candidates).toEqual([3, 4]);
+    expect(await schedule.bulkReassign([b.id], 3)).toEqual({ moved: [b.id], skipped: [] });
+    expect(await repo.bookingById(b.id)).toMatchObject({ masterId: 3, secondMasterId: 4, forced: false });
+  });
+
+  it('male-epilation bookings get only candidates who do it; bulkReassign skips the others', async () => {
+    await repo.updateMaster(4, { doesMale: true });
+    const b = await repo.insertBooking(raw({ zones: ['male'] }));
+    await schedule.setShift(1, DATE, null);
+    expect((await schedule.replacements('2026-12-01'))[0].candidates).toEqual([4]);
+    expect(await schedule.bulkReassign([b.id], 3)).toEqual({ moved: [], skipped: [b.id] });
+  });
+
+  it('replacements skips bookings that already started', async () => {
+    await repo.upsertShift({ masterId: 2, date: '2026-12-01', startMin: 540, endMin: 1260 });
+    await repo.insertBooking(raw({ date: '2026-12-01', startMin: 600 })); // Мастер 1 has no shift that day
+    const later = await repo.insertBooking(raw({ date: '2026-12-01', startMin: 780 }));
+    expect((await schedule.replacements('2026-12-01')).map((r) => r.booking.id)).toEqual([later.id]);
+  });
+
   it('bulkReassign moves where the target is free and skips where busy', async () => {
     const free = await repo.insertBooking(raw({ startMin: 600 }));
     const busy = await repo.insertBooking(raw({ startMin: 720 }));

@@ -2,8 +2,9 @@ import { checkSlot, pickSecondMaster, type DayContext } from '../../../shared/av
 import { copyWeekShifts, needsReplacement, weekDates } from '../../../shared/schedule';
 import { addDays } from '../../../shared/time';
 import type { Booking } from '../../../shared/types';
+import { validateZones } from '../../../shared/zones';
 import type { Repo } from '../db/repo';
-import { BookingError, type BookingService } from './bookings';
+import { BookingError, hasStarted, type BookingService } from './bookings';
 import { withDateLock } from './lock';
 
 /** How far ahead the replacement screen looks. */
@@ -43,7 +44,9 @@ export class ScheduleService {
       this.repo.bookingsBetween(fromDate, to),
       this.repo.shiftsBetween(fromDate, to),
     ]);
+    const now = this.bookings.now();
     const needing = bookings.filter((b) => {
+      if (hasStarted(b, now)) return false;
       const nr = needsReplacement(b, shifts);
       return nr.primary || nr.second;
     });
@@ -52,8 +55,10 @@ export class ScheduleService {
     for (const b of needing) {
       if (!contexts.has(b.date)) contexts.set(b.date, await this.bookings.dayContext(b.date));
       const ctx = contexts.get(b.date)!;
+      // a second master who lost the shift is not kept: checkSlot picks a free one
+      const keepSecond = b.secondMasterId !== null && !needsReplacement(b, ctx.shifts).second;
       const candidates = ctx.masters
-        .filter((m) => m.active && m.id !== b.masterId)
+        .filter((m) => m.active && m.id !== b.masterId && validateZones(b.zones, m.doesMale) === null)
         .filter(
           (m) =>
             checkSlot(ctx, {
@@ -61,7 +66,7 @@ export class ScheduleService {
               startMin: b.startMin,
               durationMin: b.durationMin,
               fourHands: b.secondMasterId !== null,
-              secondMasterId: b.secondMasterId ?? undefined,
+              secondMasterId: keepSecond ? b.secondMasterId! : undefined,
               excludeBookingId: b.id,
             }).ok,
         )

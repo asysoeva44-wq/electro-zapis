@@ -1,4 +1,5 @@
-import { checkSlot, type DayContext, type Violation } from '../../../shared/availability';
+import { checkSlot, type DayContext, type Now, type Violation } from '../../../shared/availability';
+import { needsReplacement } from '../../../shared/schedule';
 import { addDays, normalizePhone, nowMoscow } from '../../../shared/time';
 import type { Booking, Master } from '../../../shared/types';
 import { durationOptions, FULL_BODY_MIN, STEP, validateZones, ZONES, type ZoneId } from '../../../shared/zones';
@@ -44,6 +45,10 @@ export interface ReassignPatch {
   force?: boolean;
 }
 
+/** Has the booking already started at Moscow time `now`? */
+export const hasStarted = (b: Booking, now: Now): boolean =>
+  b.date < now.date || (b.date === now.date && b.startMin <= now.minutes);
+
 const validation = (message: string, violations?: Violation[]) => new BookingError('validation', message, violations);
 const violationsText = (vs: Violation[]) => vs.map((v) => v.message).join('; ');
 
@@ -53,6 +58,11 @@ export class BookingService {
     private notifier: Notifier,
     private clock: () => Date = () => new Date(),
   ) {}
+
+  /** Current Moscow date and minutes, from the injected clock. */
+  now(): Now {
+    return nowMoscow(this.clock());
+  }
 
   async dayContext(date: string): Promise<DayContext> {
     const [masters, shifts, bookings, settings] = await Promise.all([
@@ -86,7 +96,7 @@ export class BookingService {
       );
     if (!Number.isInteger(input.startMin) || input.startMin % STEP !== 0) throw validation('Недопустимое время начала');
 
-    const now = nowMoscow(this.clock());
+    const now = this.now();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw validation('Недопустимая дата');
     if (isClient && (input.date < now.date || input.date > addDays(now.date, HORIZON_DAYS - 1)))
       throw validation('Дата вне доступного периода записи');
@@ -131,60 +141,69 @@ export class BookingService {
   }
 
   async cancelBySalon(id: number): Promise<Booking> {
-    const b = await this.activeBooking(id);
-    const updated = await this.repo.updateBooking(b.id, { status: 'cancelled_salon' });
+    const { date } = await this.existing(id);
+    const updated = await withDateLock(date, async () => {
+      const b = await this.activeBooking(id);
+      return this.repo.updateBooking(b.id, { status: 'cancelled_salon' });
+    });
     await this.notifier.cancelledBySalon(updated);
     return updated;
   }
 
   async cancelByClient(id: number, phone: string): Promise<Booking> {
-    const b = await this.existing(id);
-    if (normalizePhone(phone ?? '') !== b.clientPhone) throw new BookingError('forbidden', 'Это не ваша запись');
-    if (b.status !== 'active') throw validation('Запись уже отменена');
-    const updated = await this.repo.updateBooking(b.id, { status: 'cancelled_client' });
+    const { date } = await this.existing(id);
+    const updated = await withDateLock(date, async () => {
+      const b = await this.existing(id);
+      if (normalizePhone(phone ?? '') !== b.clientPhone) throw new BookingError('forbidden', 'Это не ваша запись');
+      if (b.status !== 'active') throw validation('Запись уже отменена');
+      if (hasStarted(b, this.now())) throw validation('Эту запись уже нельзя отменить');
+      return this.repo.updateBooking(b.id, { status: 'cancelled_client' });
+    });
     await this.notifier.salonClientCancelled(updated, await this.master(updated.masterId));
     return updated;
   }
 
   async reassign(id: number, patch: ReassignPatch): Promise<Booking> {
-    const current = await this.activeBooking(id);
-    const masters = await this.repo.listMasters();
-    const known = (mid: number) => masters.some((m) => m.id === mid);
-    if (patch.masterId !== undefined && !known(patch.masterId)) throw validation('Мастер не найден');
-    if (typeof patch.secondMasterId === 'number' && !known(patch.secondMasterId)) throw validation('Мастер не найден');
-
-    const updated = await withDateLock(current.date, async () => {
-      // re-read inside the lock: the booking may have changed meanwhile
+    const { date } = await this.existing(id);
+    const result = await withDateLock(date, async () => {
+      // read inside the lock: a cancelled booking is rejected before anything is patched or sent
       const b = await this.activeBooking(id);
+      const ctx = await this.dayContext(b.date);
       const masterId = patch.masterId ?? b.masterId;
-      const second = patch.secondMasterId === undefined ? b.secondMasterId : patch.secondMasterId;
-      const fourHands = second !== null;
+      const primaryChanges = masterId !== b.masterId;
+      const target = ctx.masters.find((m) => m.id === masterId);
+      if (!target) throw validation('Мастер не найден');
+      if (primaryChanges) {
+        if (!target.active) throw validation('Мастер не работает в салоне');
+        const zoneError = validateZones(b.zones, target.doesMale);
+        if (zoneError) throw validation(zoneError);
+      }
+      if (typeof patch.secondMasterId === 'number' && !ctx.masters.some((m) => m.id === patch.secondMasterId))
+        throw validation('Мастер не найден');
+
+      const fourHands = (patch.secondMasterId === undefined ? b.secondMasterId : patch.secondMasterId) !== null;
+      let second: number | undefined;
+      if (typeof patch.secondMasterId === 'number') second = patch.secondMasterId;
+      else if (patch.secondMasterId === undefined && b.secondMasterId !== null)
+        // when the primary moves, a second master who lost the shift is re-picked instead of kept
+        second = primaryChanges && needsReplacement(b, ctx.shifts).second ? undefined : b.secondMasterId;
+
       const r = checkSlot(
-        await this.dayContext(b.date),
-        {
-          masterId,
-          startMin: b.startMin,
-          durationMin: b.durationMin,
-          fourHands,
-          excludeBookingId: b.id,
-          secondMasterId: second ?? undefined,
-        },
-        nowMoscow(this.clock()),
+        ctx,
+        { masterId, startMin: b.startMin, durationMin: b.durationMin, fourHands, excludeBookingId: b.id, secondMasterId: second },
+        this.now(),
       );
       if (!r.ok && !patch.force) throw validation(violationsText(r.violations), r.violations);
-      return {
-        before: b,
-        after: await this.repo.updateBooking(b.id, {
-          masterId,
-          secondMasterId: fourHands ? r.secondMasterId : null,
-          forced: !r.ok,
-        }),
-      };
+      const after = await this.repo.updateBooking(b.id, {
+        masterId,
+        secondMasterId: fourHands ? r.secondMasterId : null,
+        forced: !r.ok,
+      });
+      return { after, target, primaryChanges };
     });
 
-    if (updated.after.masterId !== updated.before.masterId)
-      await this.notifier.masterChanged(updated.after, masters.find((m) => m.id === updated.after.masterId)!);
-    return updated.after;
+    if (result.primaryChanges) await this.notifier.masterChanged(result.after, result.target);
+    return result.after;
   }
 
   private async existing(id: number): Promise<Booking> {

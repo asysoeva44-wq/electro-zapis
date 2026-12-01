@@ -15,9 +15,8 @@ export async function runReminders(repo: Repo, notifier: Notifier, now: Date): P
   let sent = 0;
   for (const b of due) {
     const master = masters.find((m) => m.id === b.masterId);
-    if (!master) continue;
+    if (!master || !(await repo.claimReminder(b.id))) continue;
     await notifier.reminder(b, master);
-    await repo.markReminded(b.id);
     sent++;
   }
   return sent;

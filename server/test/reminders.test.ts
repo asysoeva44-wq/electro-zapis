@@ -61,4 +61,25 @@ describe('runReminders', () => {
     await runReminders(repo, notifier, new Date('2026-12-05T10:00:00Z'));
     expect(sender.calls).toHaveLength(1);
   });
+
+  it('web-only clients get the in-app reminder without a Telegram message', async () => {
+    await repo.resetAll();
+    await repo.insertMaster({ name: 'Мастер 1', doesMale: false, active: true, sortOrder: 1 });
+    await repo.insertBooking(raw({ masterId: 1, telegramId: null }));
+    expect(await runReminders(repo, notifier, new Date('2026-12-05T09:00:00Z'))).toBe(1);
+    expect(sender.calls).toEqual([]);
+    const rows = await db.query<{ kind: string; client_phone: string; text: string }>(
+      'SELECT kind, client_phone, text FROM notifications',
+    );
+    expect(rows).toEqual([
+      { kind: 'reminder', client_phone: '+79640119119', text: '⏰ Напоминаем: завтра в 14:00 вы записаны к Мастер 1.' },
+    ]);
+    expect(await runReminders(repo, notifier, new Date('2026-12-05T09:30:00Z'))).toBe(0);
+  });
+
+  it('concurrent runs send each reminder once', async () => {
+    const now = new Date('2026-12-05T09:00:00Z');
+    await Promise.all([runReminders(repo, notifier, now), runReminders(repo, notifier, now)]);
+    expect(sender.calls).toHaveLength(1);
+  });
 });

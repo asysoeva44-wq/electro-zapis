@@ -207,14 +207,22 @@ export class Repo {
     return toBooking(rows[0]);
   }
 
-  /** Active, not yet reminded bookings on `date` that have a Telegram id. */
+  /** Active, not yet reminded bookings on `date` (with or without a Telegram id). */
   async dueReminders(date: string): Promise<Booking[]> {
     const rows = await this.db.query<Row>(
-      `SELECT * FROM bookings WHERE date = $1 AND status = 'active' AND telegram_id IS NOT NULL
-         AND reminded_at IS NULL ORDER BY start_min, id`,
+      `SELECT * FROM bookings WHERE date = $1 AND status = 'active' AND reminded_at IS NULL ORDER BY start_min, id`,
       [date],
     );
     return rows.map(toBooking);
+  }
+
+  /** Atomically marks the booking as reminded; false if it already was. */
+  async claimReminder(id: number): Promise<boolean> {
+    const rows = await this.db.query<Row>(
+      'UPDATE bookings SET reminded_at = now() WHERE id = $1 AND reminded_at IS NULL RETURNING id',
+      [id],
+    );
+    return rows.length > 0;
   }
 
   async markReminded(id: number): Promise<void> {
