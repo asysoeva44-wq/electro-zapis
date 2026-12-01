@@ -170,7 +170,7 @@ test('today: past slots hidden using Moscow now', () => {
   expect(s[0]).toBe(720);
 });
 test('excludeBookingId lets admin re-check a booking against itself', ...);
-test('tableLoad: two 3h bookings on 4 tables × 12h = 25', ...);
+test('tableLoad: four 3h bookings on 4 tables × 12h = 25; cancelled ignored', ...);
 ```
 
 - [ ] **Step 2:** `npx vitest run shared/availability` — FAIL.
