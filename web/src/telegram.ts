@@ -17,12 +17,16 @@ declare global {
 
 export const tg: TgWebApp | undefined = typeof window === 'undefined' ? undefined : window.Telegram?.WebApp;
 
-function isLight(hex: string): boolean {
+/** `#rrggbb` -> [r, g, b], or null for anything else. */
+function rgbOf(hex: string): [number, number, number] | null {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return false;
+  if (!m) return null;
   const n = parseInt(m[1], 16);
-  const lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return lum > 186;
+  return [n >> 16, (n >> 8) & 255, n & 255];
+}
+
+function isLight([r, g, b]: [number, number, number]): boolean {
+  return 0.299 * r + 0.587 * g + 0.114 * b > 186;
 }
 
 export function initTelegram(): void {
@@ -32,7 +36,9 @@ export function initTelegram(): void {
     tg.expand();
     const bg = tg.themeParams?.bg_color;
     // brand is light-only: take Telegram's background only when it is light too
-    if (bg && isLight(bg)) document.documentElement.style.setProperty('--bg', bg);
+    // theme colours are `r g b` channels (see theme.css), not hex
+    const rgb = bg ? rgbOf(bg) : null;
+    if (rgb && isLight(rgb)) document.documentElement.style.setProperty('--bg', rgb.join(' '));
   } catch {
     /* not inside Telegram */
   }

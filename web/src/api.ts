@@ -16,11 +16,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Kept across Safari restarts so the owner does not re-enter it; cleared on 401. */
 const PIN_KEY = 'adminPin';
 
 export function getAdminPin(): string | null {
   try {
-    return sessionStorage.getItem(PIN_KEY);
+    return localStorage.getItem(PIN_KEY);
   } catch {
     return null;
   }
@@ -28,8 +29,8 @@ export function getAdminPin(): string | null {
 
 export function setAdminPin(pin: string | null): void {
   try {
-    if (pin === null) sessionStorage.removeItem(PIN_KEY);
-    else sessionStorage.setItem(PIN_KEY, pin);
+    if (pin === null) localStorage.removeItem(PIN_KEY);
+    else localStorage.setItem(PIN_KEY, pin);
   } catch {
     /* storage unavailable */
   }

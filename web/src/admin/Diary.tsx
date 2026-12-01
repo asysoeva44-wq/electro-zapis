@@ -158,7 +158,7 @@ function DayView({ day, openMin, closeMin, only, onOnly, onOpen, onReplacements 
           aria-label="Какие мастера"
           value={only}
           onChange={(e) => onOnly(e.target.value === 'all' ? 'all' : Number(e.target.value))}
-          className="ml-auto min-h-[44px] max-w-[50%] rounded-2xl border border-pink-200 bg-white px-3 text-sm"
+          className="ml-auto min-h-[44px] max-w-[50%] rounded-2xl border border-pink-200 bg-white px-3 text-base"
         >
           <option value="all">Все мастера</option>
           {columns.map((c) => (

@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
-/** CSS-variable colour that still honours Tailwind opacity modifiers (`bg-danger/10`). */
-const c = (v: string) => `color-mix(in srgb, var(${v}) calc(<alpha-value> * 100%), transparent)`;
+/** Theme colour from an `r g b` channel variable; honours opacity modifiers (`bg-danger/10`) on every engine. */
+const c = (v: string) => `rgb(var(${v}) / <alpha-value>)`;
 
 export default {
   content: ['./web/index.html', './web/src/**/*.{ts,tsx}'],

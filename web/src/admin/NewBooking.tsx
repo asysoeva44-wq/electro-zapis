@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addDays, normalizePhone, nowMoscow } from '../../../shared/time';
-import type { Master } from '../../../shared/types';
+import type { Booking, Master } from '../../../shared/types';
 import { durationOptions, STEP, validateZones } from '../../../shared/zones';
 import { api, ApiError, type Violation } from '../api';
 import { initialDraft, reduce } from '../client/bookingState';
@@ -19,6 +19,15 @@ import { NOTIFIED, useAdmin } from './adminContext';
 const TITLES = ['Мастер', 'Зоны', 'Длительность', 'День и время', 'Клиентка'];
 const STEPS = TITLES.length;
 const DAYS_AHEAD = 60;
+/** A forced four-hands booking with nobody free is saved without a second master (server keeps it null). */
+export const NO_SECOND_TEXT = 'Нет свободного второго мастера — назначьте его потом в карточке записи';
+
+/** Violations as shown to the salon; the «no second master» one says what happens next. */
+export function warningsFor(violations: Violation[], fourHands: boolean, secondMasterId: number | null): string[] {
+  const out = violations.map((v) => (v.code === 'no_second_master' ? NO_SECOND_TEXT : v.message));
+  if (fourHands && secondMasterId === null && !out.includes(NO_SECOND_TEXT)) out.push(NO_SECOND_TEXT);
+  return out;
+}
 
 /** Manual booking by the salon: the client's steps, but any grid time can be forced after a warning. */
 export function NewBooking() {
@@ -33,8 +42,12 @@ export function NewBooking() {
   const [draft, dispatch] = useReducer(reduce, { ...initialDraft, date: defaultDate });
   const [slotsResult, setSlotsResult] = useState<{ key: string; slots: number[] } | null>(null);
   const [slotsAttempt, setSlotsAttempt] = useState(0);
-  /** Violations for the picked non-free time, tagged with the request they answer. */
-  const [check, setCheck] = useState<{ key: string; violations: Violation[] } | null>(null);
+  /** /check answer for the picked non-free time, tagged with the request it answers. */
+  const [check, setCheck] = useState<{ key: string; violations: Violation[]; secondMasterId: number | null } | null>(
+    null,
+  );
+  /** The booking as the server saved it. */
+  const [saved, setSaved] = useState<Booking | null>(null);
   const [forced, setForced] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -86,7 +99,13 @@ export function NewBooking() {
 
   const pickKey = `${slotsKey}|${startMin}`;
   const isFree = startMin !== undefined && slots !== null && slots.includes(startMin);
-  const violations = !isFree && check?.key === pickKey ? check.violations : null;
+  const picked = !isFree && check?.key === pickKey ? check : null;
+  const violations = useMemo(
+    () => (picked ? warningsFor(picked.violations, fourHands, picked.secondMasterId) : null),
+    [picked, fourHands],
+  );
+  /** Forced four-hands time where the server will save no second master. */
+  const noSecond = fourHands && picked !== null && picked.secondMasterId === null;
 
   // picking a busy time asks the server what exactly would be broken
   useEffect(() => {
@@ -94,7 +113,11 @@ export function NewBooking() {
     let cancelled = false;
     api.admin
       .check({ date, startMin, durationMin, masterId, fourHands })
-      .then((r) => !cancelled && setCheck({ key: pickKey, violations: r.ok ? [] : r.violations }))
+      .then(
+        (r) =>
+          !cancelled &&
+          setCheck({ key: pickKey, violations: r.ok ? [] : r.violations, secondMasterId: r.secondMasterId }),
+      )
       .catch((e) => !cancelled && onError(e));
     return () => {
       cancelled = true;
@@ -104,7 +127,7 @@ export function NewBooking() {
   useEffect(() => setForced(false), [pickKey]);
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [step]);
+  }, [step, saved]);
 
   // bring the warning into view: on a phone it lands below the time grid
   const warningRef = useRef<HTMLDivElement>(null);
@@ -120,6 +143,47 @@ export function NewBooking() {
         <p className="flex flex-1 items-center justify-center text-muted">Загружаем…</p>
       </Page>
     );
+
+  if (saved) {
+    const nameOf = (id: number | null) => masters.find((m) => m.id === id)?.name;
+    return (
+      <Page bottomBar>
+        <div className="flex flex-col gap-6 pt-6">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <span
+              aria-hidden
+              className="flex h-16 w-16 items-center justify-center rounded-full bg-pink-100 text-3xl text-pink-700"
+            >
+              ✓
+            </span>
+            <h1 className="text-2xl font-semibold">Запись создана</h1>
+            <p className="text-sm text-muted">{saved.clientName}</p>
+          </div>
+          {fourHands && saved.secondMasterId === null && (
+            <p className="rounded-2xl border-2 border-danger bg-danger/5 px-4 py-2.5 text-sm font-medium text-danger">
+              Второй мастер не назначен — назначьте его в карточке записи
+            </p>
+          )}
+          <BookingSummary
+            data={{
+              date: saved.date,
+              startMin: saved.startMin,
+              durationMin: saved.durationMin,
+              zones: saved.zones,
+              masterName: nameOf(saved.masterId) ?? '',
+              fourHands: saved.secondMasterId !== null,
+              secondMasterName: nameOf(saved.secondMasterId),
+            }}
+          />
+        </div>
+        <BottomBar>
+          <Button full onClick={() => navigate('/admin')}>
+            К ежедневнику
+          </Button>
+        </BottomBar>
+      </Page>
+    );
+  }
 
   const master = masters.find((m) => m.id === masterId);
   const zonesError = validateZones(draft.zones, master?.doesMale ?? false);
@@ -151,7 +215,7 @@ export function NewBooking() {
       });
       toast(NOTIFIED);
       setDiaryDate(b.date);
-      navigate('/admin');
+      setSaved(b);
     } catch (e) {
       setSubmitting(false);
       if (e instanceof ApiError && e.violations?.length) {
@@ -239,8 +303,8 @@ export function NewBooking() {
                 <>
                   <p className="font-semibold text-danger">В это время нельзя записать без нарушения:</p>
                   <ul className="mt-1 list-disc pl-5 text-danger">
-                    {violations.map((v, i) => (
-                      <li key={i}>{v.message}</li>
+                    {violations.map((text, i) => (
+                      <li key={i}>{text}</li>
                     ))}
                   </ul>
                 </>
@@ -254,10 +318,23 @@ export function NewBooking() {
           {forced && (
             <p className="rounded-2xl border-2 border-danger bg-danger/5 px-4 py-2.5 text-sm font-medium text-danger">
               Запись с нарушением правил — будет выделена в ежедневнике
+              {noSecond && (
+                <>
+                  <br />
+                  {NO_SECOND_TEXT}
+                </>
+              )}
             </p>
           )}
           <BookingSummary
-            data={{ date, startMin, durationMin, zones: draft.zones, masterName: master.name, fourHands }}
+            data={{
+              date,
+              startMin,
+              durationMin,
+              zones: draft.zones,
+              masterName: master.name,
+              fourHands: fourHands && !(forced && noSecond),
+            }}
           />
           <ContactsStep
             name={name}
