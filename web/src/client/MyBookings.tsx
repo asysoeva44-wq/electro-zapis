@@ -7,6 +7,7 @@ import { Button } from '../ui/Button';
 import { DemoBanner } from '../ui/DemoBanner';
 import { Sheet } from '../ui/Sheet';
 import { useToast } from '../ui/Toast';
+import { splitBookings } from './bookingLists';
 import { BackArrow, Page } from './layout';
 import { formatPhoneInput, loadLastPhone, saveLastPhone } from './phone';
 import { PhoneInput } from './PhoneInput';
@@ -18,10 +19,6 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled_salon: 'Запись отменена салоном',
   cancelled_client: 'Вы отменили запись',
 };
-
-function isUpcoming(b: MyBooking, now: { date: string; minutes: number }): boolean {
-  return b.date > now.date || (b.date === now.date && b.startMin >= now.minutes);
-}
 
 function formatStamp(iso: string): string {
   const t = nowMoscow(new Date(iso));
@@ -87,12 +84,8 @@ export function MyBookings() {
     }
   };
 
-  const now = nowMoscow();
   const bookings = data?.bookings ?? [];
-  const upcoming = bookings
-    .filter((b) => isUpcoming(b, now))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
-  const past = bookings.filter((b) => !isUpcoming(b, now)); // server sends newest first
+  const { upcoming, past } = splitBookings(bookings, nowMoscow());
   const notifications = [...(data?.notifications ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (

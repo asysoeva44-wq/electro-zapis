@@ -33,7 +33,8 @@ export function BookingFlow() {
   const [step, setStep] = useState(1);
   const [draft, dispatch] = useReducer(reduce, initialDraft);
   const [days, setDays] = useState<DayInfo[] | null>(null);
-  const [slots, setSlots] = useState<number[] | null>(null);
+  /** Slots tagged with the request they answer, so stale ones never show against a new choice. */
+  const [slotsResult, setSlotsResult] = useState<{ key: string; slots: number[] } | null>(null);
   const [slotsAttempt, setSlotsAttempt] = useState(0);
 
   const [name, setName] = useState(() => tgUserName() ?? '');
@@ -82,22 +83,24 @@ export function BookingFlow() {
     if (first) dispatch({ type: 'date', date: first.date });
   }, [onSlotStep, days, date]);
 
+  const slotsKey = `${masterId}|${date}|${durationMin}|${fourHands}|${slotsAttempt}`;
+  const slots = slotsResult?.key === slotsKey ? slotsResult.slots : null;
+
   useEffect(() => {
     if (!onSlotStep || masterId === undefined || !date) return;
     let cancelled = false;
-    setSlots(null);
     api.public
       .slots({ masterId, date, durationMin, fourHands })
-      .then((r) => !cancelled && setSlots(r.slots))
+      .then((r) => !cancelled && setSlotsResult({ key: slotsKey, slots: r.slots }))
       .catch((e) => {
         if (cancelled) return;
         toast(errorText(e));
-        setSlots([]);
+        setSlotsResult({ key: slotsKey, slots: [] });
       });
     return () => {
       cancelled = true;
     };
-  }, [onSlotStep, masterId, date, durationMin, fourHands, slotsAttempt, toast]);
+  }, [onSlotStep, masterId, date, durationMin, fourHands, slotsKey, toast]);
 
   useEffect(() => {
     window.scrollTo(0, 0);

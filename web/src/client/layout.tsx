@@ -7,7 +7,7 @@ export const inTelegram = (): boolean => tgInitData() !== null;
 export function Page({ children, bottomBar = false }: { children: ReactNode; bottomBar?: boolean }) {
   return (
     <div
-      className={`mx-auto flex min-h-screen w-full max-w-[480px] flex-col px-4 ${bottomBar ? 'pb-32' : 'pb-8'}`}
+      className={`mx-auto flex min-h-[100dvh] w-full max-w-[480px] flex-col px-4 ${bottomBar ? 'pb-32' : 'pb-8'}`}
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
       {children}
