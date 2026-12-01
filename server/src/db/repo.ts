@@ -110,6 +110,14 @@ export class Repo {
     return (await this.db.query<Row>('SELECT * FROM masters ORDER BY sort_order, id')).map(toMaster);
   }
 
+  async insertMaster(m: Omit<Master, 'id'>): Promise<Master> {
+    const rows = await this.db.query<Row>(
+      'INSERT INTO masters (name, does_male, active, sort_order) VALUES ($1, $2, $3, $4) RETURNING *',
+      [m.name, m.doesMale, m.active, m.sortOrder],
+    );
+    return toMaster(rows[0]);
+  }
+
   async updateMaster(id: number, patch: Partial<Omit<Master, 'id'>>): Promise<Master> {
     const { sets, params } = setClause(patch, MASTER_COLS, 2);
     const sql = sets.length
