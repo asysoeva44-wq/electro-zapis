@@ -23,7 +23,7 @@ async function main() {
   await ensureSeeded(repo, nowMoscow().date);
 
   // The bot needs the repo and the notifier needs the bot's sender, so the bot is created first.
-  const telegram = config.botToken ? createBot(config.botToken, { repo, publicUrl: config.publicUrl }) : null;
+  const telegram = config.botToken ? createBot(config.botToken, { repo, publicUrl: config.publicUrl, webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || null }) : null;
   if (!telegram) console.log('Telegram-бот выключен: нет TELEGRAM_BOT_TOKEN');
 
   const notifier = new Notifier(repo, telegram?.sender ?? null);
@@ -48,7 +48,7 @@ async function main() {
     }
   });
 
-  await telegram?.start();
+  void telegram?.start();
 
   const tick = () =>
     runReminders(repo, notifier, new Date()).catch((e) => console.error('Ошибка рассылки напоминаний', e));

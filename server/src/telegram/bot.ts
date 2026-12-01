@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { Bot, InlineKeyboard, webhookCallback } from 'grammy';
 import type { Repo } from '../db/repo';
 import type { TelegramSender } from '../services/notify';
+import { PinGate } from './pinGate';
 
 export const GREETING =
   'Здравствуйте! Это онлайн-запись в салон электроэпиляции «Апилус». Нажмите кнопку, чтобы выбрать мастера и время.';
@@ -10,6 +12,14 @@ export const NO_LINK_NOTE = 'Ссылка на запись появится п�
 export interface BotDeps {
   repo: Repo;
   publicUrl: string | null;
+  /** Overrides the derived webhook secret (env TELEGRAM_WEBHOOK_SECRET). */
+  webhookSecret?: string | null;
+}
+
+/** Webhook secret_token: explicit if valid, otherwise derived from the bot token. Only [A-Za-z0-9_-], max 256. */
+export function webhookSecretFor(token: string, explicit?: string | null): string {
+  if (explicit && /^[A-Za-z0-9_-]{1,256}$/.test(explicit)) return explicit;
+  return createHash('sha256').update(token).digest('hex').slice(0, 32);
 }
 
 export interface TelegramBot {
@@ -20,10 +30,11 @@ export interface TelegramBot {
 }
 
 export function createBot(token: string, deps: BotDeps): TelegramBot {
-  const { repo, publicUrl } = deps;
+  const { repo } = deps;
+  const publicUrl = deps.publicUrl ? deps.publicUrl.replace(/\/+$/, '') : null;
+  const secretToken = webhookSecretFor(token, deps.webhookSecret);
   const bot = new Bot(token);
-  /** Chats that have sent /admin and now owe us a PIN (single instance, in memory). */
-  const awaitingPin = new Map<number, true>();
+  const gate = new PinGate();
 
   bot.command('start', async (ctx) => {
     if (!publicUrl) {
@@ -44,19 +55,30 @@ export function createBot(token: string, deps: BotDeps): TelegramBot {
   });
 
   bot.command('admin', async (ctx) => {
-    awaitingPin.set(ctx.chat.id, true);
+    if (ctx.chat.type !== 'private') {
+      await ctx.reply('Подключайте уведомления в личном чате с ботом');
+      return;
+    }
+    if (!gate.begin(String(ctx.chat.id))) {
+      await ctx.reply('Слишком много попыток. Попробуйте позже.');
+      return;
+    }
     await ctx.reply('Введите PIN-код салона');
   });
 
   bot.on('message:text', async (ctx) => {
-    if (!awaitingPin.has(ctx.chat.id)) return;
+    if (ctx.chat.type !== 'private' || ctx.message.text.startsWith('/')) return;
+    const chat = String(ctx.chat.id);
+    if (!gate.isPending(chat)) return;
     const { adminPin } = await repo.getSettings();
-    if (ctx.message.text.trim() === adminPin) {
-      awaitingPin.delete(ctx.chat.id);
-      await repo.updateSettings({ adminChatId: String(ctx.chat.id) });
+    const result = gate.attempt(chat, ctx.message.text, adminPin);
+    if (result === 'ok') {
+      await repo.updateSettings({ adminChatId: chat });
       await ctx.reply('Готово! Сюда будут приходить уведомления о новых записях и отменах.');
-    } else {
+    } else if (result === 'wrong') {
       await ctx.reply('Неверный PIN');
+    } else if (result === 'locked') {
+      await ctx.reply('Слишком много попыток. Попробуйте позже.');
     }
   });
 
@@ -71,11 +93,11 @@ export function createBot(token: string, deps: BotDeps): TelegramBot {
   return {
     bot,
     sender,
-    webhook: publicUrl ? webhookCallback(bot, 'express') : null,
+    webhook: publicUrl ? webhookCallback(bot, 'express', { secretToken }) : null,
     async start() {
       try {
         if (publicUrl) {
-          await bot.api.setWebhook(`${publicUrl}/api/telegram/webhook`);
+          await bot.api.setWebhook(`${publicUrl}/api/telegram/webhook`, { secret_token: secretToken });
           await bot.api.setChatMenuButton({
             menu_button: { type: 'web_app', text: 'Записаться', web_app: { url: publicUrl } },
           });

@@ -46,6 +46,14 @@ describe('validateInitData', () => {
     }
   });
 
+  it('rejects missing hash, auth_date or user (even when signed)', () => {
+    const noHash = new URLSearchParams(sign({ auth_date: String(nowSec), user }));
+    noHash.delete('hash');
+    expect(validateInitData(noHash.toString(), TOKEN, 86400, NOW)).toBeNull();
+    expect(validateInitData(sign({ user }), TOKEN, 86400, NOW)).toBeNull();
+    expect(validateInitData(sign({ auth_date: String(nowSec) }), TOKEN, 86400, NOW)).toBeNull();
+  });
+
   it('returns null when the signed user is not valid JSON', () => {
     const s = sign({ auth_date: String(nowSec), user: '{oops' });
     expect(validateInitData(s, TOKEN, 86400, NOW)).toBeNull();
