@@ -109,7 +109,7 @@ describe('availability', () => {
     const r = checkSlot(ctx({ bookings }), { masterId: 1, startMin: 780, durationMin: 60, fourHands: false });
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.violations).toEqual([{ code: 'master_busy', masterId: 1, message: 'Мастер 1 уже занят' }]);
+    expect(r.violations).toEqual([{ code: 'master_busy', masterId: 1, message: 'У Мастер 1 уже есть запись' }]);
     // adjacent booking (starts exactly when the existing one ends) is fine
     expect(checkSlot(ctx({ bookings }), { masterId: 1, startMin: 810, durationMin: 60, fourHands: false }).ok).toBe(true);
     // ends exactly when existing one starts
@@ -227,7 +227,7 @@ describe('availability', () => {
     expect(r.violations).toEqual([{ code: 'second_off_shift', masterId: 3, message: 'Мастер 3 не на смене' }]);
     const r2 = checkSlot(c, { masterId: 1, startMin: 720, durationMin: 60, fourHands: true, secondMasterId: 2 });
     expect(r2.ok).toBe(false);
-    if (!r2.ok) expect(r2.violations).toEqual([{ code: 'second_busy', masterId: 2, message: 'Мастер 2 уже занят' }]);
+    if (!r2.ok) expect(r2.violations).toEqual([{ code: 'second_busy', masterId: 2, message: 'У Мастер 2 уже есть запись' }]);
     expect(checkSlot(c, { masterId: 1, startMin: 780, durationMin: 60, fourHands: true, secondMasterId: 2 })).toEqual({
       ok: true,
       secondMasterId: 2,
@@ -239,6 +239,15 @@ describe('availability', () => {
     const bookings = [2, 3, 4, 5].map((m) => bk({ masterId: m, startMin: 720, durationMin: 60 }));
     const r = checkSlot(ctx({ shifts, bookings }), { masterId: 1, startMin: 720, durationMin: 60, fourHands: true });
     expect(codes(r).sort()).toEqual(['master_off_shift', 'no_device', 'no_second_master', 'no_table']);
+  });
+
+  test('invalid duration fails closed', () => {
+    for (const durationMin of [0, -30, 45, 1]) {
+      const r = checkSlot(ctx(), { masterId: 1, startMin: 720, durationMin, fourHands: false });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.violations).toEqual([{ code: 'outside_hours', message: 'Недопустимая длительность' }]);
+    }
+    expect(freeSlots(ctx(), { masterId: 1, durationMin: 45, fourHands: false })).toEqual([]);
   });
 
   test('outside salon hours → outside_hours', () => {

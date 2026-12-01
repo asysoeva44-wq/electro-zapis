@@ -115,6 +115,12 @@ export function pickSecondMaster(ctx: DayContext, primaryId: number, startMin: n
 export function checkSlot(ctx: DayContext, req: SlotRequest, now?: Now): CheckResult {
   const { masterId, startMin, durationMin, fourHands } = req;
   const { settings } = ctx;
+  if (!Number.isInteger(durationMin) || durationMin <= 0 || durationMin % STEP !== 0)
+    return {
+      ok: false,
+      violations: [{ code: 'outside_hours', message: 'Недопустимая длительность' }],
+      secondMasterId: null,
+    };
   const bookings = activeBookings(ctx, req.excludeBookingId);
   const violations: Violation[] = [];
 
@@ -122,7 +128,7 @@ export function checkSlot(ctx: DayContext, req: SlotRequest, now?: Now): CheckRe
   if (!onShift(ctx, masterId, startMin, durationMin))
     violations.push({ code: 'master_off_shift', masterId, message: `${masterName(ctx, masterId)} не на смене` });
   if (!isFree(bookings, masterId, startMin, durationMin))
-    violations.push({ code: 'master_busy', masterId, message: `${masterName(ctx, masterId)} уже занят` });
+    violations.push({ code: 'master_busy', masterId, message: `У ${masterName(ctx, masterId)} уже есть запись` });
 
   // 2. second master (four hands)
   let secondMasterId: number | null = null;
@@ -133,7 +139,7 @@ export function checkSlot(ctx: DayContext, req: SlotRequest, now?: Now): CheckRe
       if (!onShift(ctx, id, startMin, durationMin))
         violations.push({ code: 'second_off_shift', masterId: id, message: `${masterName(ctx, id)} не на смене` });
       if (!isFree(bookings, id, startMin, durationMin))
-        violations.push({ code: 'second_busy', masterId: id, message: `${masterName(ctx, id)} уже занят` });
+        violations.push({ code: 'second_busy', masterId: id, message: `У ${masterName(ctx, id)} уже есть запись` });
     } else {
       secondMasterId = pickSecond(ctx, bookings, masterId, startMin, durationMin);
       if (secondMasterId === null)
