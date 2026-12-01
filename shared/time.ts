@@ -54,3 +54,11 @@ export function normalizePhone(input: string): string | null {
   if (digits.length === 10) return `+7${digits}`;
   return null;
 }
+
+/** 30 -> «30 мин», 60 -> «1 ч», 90 -> «1 ч 30 мин». */
+export function formatDuration(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h === 0) return `${m} мин`;
+  return m === 0 ? `${h} ч` : `${h} ч ${m} мин`;
+}

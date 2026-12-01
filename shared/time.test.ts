@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { addDays, formatDate, formatTime, mondayOf, normalizePhone, nowMoscow, weekday } from './time';
+import { addDays, formatDate, formatDuration, formatTime, mondayOf, normalizePhone, nowMoscow, weekday } from './time';
 
 describe('time', () => {
   test('nowMoscow is UTC+3 regardless of host TZ', () => {
@@ -16,5 +16,13 @@ describe('time', () => {
     for (const p of ['8 964 011-91-19', '+7 (964) 011-91-19', '9640119119', '79640119119'])
       expect(normalizePhone(p)).toBe('+79640119119');
     expect(normalizePhone('12345')).toBeNull();
+  });
+  test('formatDuration', () => {
+    expect(formatDuration(30)).toBe('30 мин');
+    expect(formatDuration(60)).toBe('1 ч');
+    expect(formatDuration(90)).toBe('1 ч 30 мин');
+    expect(formatDuration(120)).toBe('2 ч');
+    expect(formatDuration(150)).toBe('2 ч 30 мин');
+    expect(formatDuration(240)).toBe('4 ч');
   });
 });
