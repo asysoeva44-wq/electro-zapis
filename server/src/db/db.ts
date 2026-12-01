@@ -31,16 +31,21 @@ function pgDb(pool: pg.Pool): Db {
         tx: (inner) => inner(txDb),
         close: async () => {},
       };
+      let broken = false;
       try {
         await client.query('BEGIN');
         const result = await fn(txDb);
         await client.query('COMMIT');
         return result;
       } catch (e) {
-        await client.query('ROLLBACK');
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          broken = true;
+        }
         throw e;
       } finally {
-        client.release();
+        client.release(broken ? true : undefined);
       }
     },
     close: () => pool.end(),
@@ -67,7 +72,10 @@ export async function createDb(opts: { url: string | null; dataDir?: string; mem
   const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
   let db: Db;
   if (opts.url) {
-    db = pgDb(new pg.Pool({ connectionString: opts.url }));
+    const pool = new pg.Pool({ connectionString: opts.url });
+    // Idle connections get dropped by the host (e.g. Neon); without a listener Node would crash.
+    pool.on('error', (e) => console.error('pg pool error', e));
+    db = pgDb(pool);
     await db.query(schema);
   } else {
     const lite = new PGlite(opts.memory ? 'memory://' : (opts.dataDir ?? '.data'));

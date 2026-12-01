@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, type Db } from '../src/db/db';
 import { Repo } from '../src/db/repo';
 import type { Booking } from '../../shared/types';
@@ -6,12 +6,15 @@ import type { Booking } from '../../shared/types';
 let db: Db;
 let repo: Repo;
 
-beforeEach(async () => {
+beforeAll(async () => {
   db = await createDb({ url: null, memory: true });
   repo = new Repo(db);
+});
+beforeEach(async () => {
+  await repo.resetAll();
   await db.query(`INSERT INTO masters(name, does_male, active, sort_order) VALUES ('Мастер 1', false, true, 1), ('Мастер 2', true, true, 2)`);
 });
-afterEach(async () => {
+afterAll(async () => {
   await db.close();
 });
 
