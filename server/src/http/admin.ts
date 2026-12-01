@@ -7,10 +7,8 @@ import { STEP } from '../../../shared/zones';
 import { seedDemo } from '../db/seed';
 import type { CreateBookingInput, ReassignPatch } from '../services/bookings';
 import type { AppDeps } from './app';
-import { bad, loadSlots, queryDate, queryInt } from './public';
-
-const isInt = (v: unknown, min: number, max: number): v is number =>
-  typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+import { loadSlots } from './public';
+import { bad, idField, isInt, paramId, parseBookingBody, queryDate, queryInt } from './validate';
 
 function bodyDate(v: unknown): string {
   return queryDate(v);
@@ -83,12 +81,17 @@ export function adminRouter(deps: AppDeps): Router {
 
   r.post('/check', async (req, res) => {
     const b = req.body ?? {};
-    const ctx = await bookings.dayContext(bodyDate(b.date));
+    const date = bodyDate(b.date);
+    if (!isInt(b.startMin, 0, 24 * 60) || !isInt(b.durationMin, 1, 24 * 60)) throw bad('Недопустимое время начала');
+    const masterId = idField(b.masterId);
+    for (const k of ['secondMasterId', 'excludeBookingId'])
+      if (b[k] !== undefined && b[k] !== null) idField(b[k], 'Некорректный запрос');
+    const ctx = await bookings.dayContext(date);
     res.json(
       checkSlot(
         ctx,
         {
-          masterId: b.masterId,
+          masterId,
           startMin: b.startMin,
           durationMin: b.durationMin,
           fourHands: b.fourHands === true,
@@ -106,15 +109,9 @@ export function adminRouter(deps: AppDeps): Router {
 
   r.post('/bookings', async (req, res) => {
     const b = req.body ?? {};
+    if (b.secondMasterId !== undefined && b.secondMasterId !== null) idField(b.secondMasterId);
     const input: CreateBookingInput = {
-      masterId: b.masterId,
-      date: b.date,
-      startMin: b.startMin,
-      durationMin: b.durationMin,
-      zones: b.zones,
-      fourHands: b.fourHands === true,
-      clientName: b.clientName,
-      clientPhone: b.clientPhone,
+      ...parseBookingBody(b),
       telegramId: null,
       source: 'admin',
       force: b.force === true,
@@ -124,22 +121,20 @@ export function adminRouter(deps: AppDeps): Router {
   });
 
   r.post('/bookings/:id/cancel', async (req, res) => {
-    res.json(await bookings.cancelBySalon(Number(req.params.id)));
+    res.json(await bookings.cancelBySalon(paramId(req.params.id)));
   });
 
   r.post('/bookings/:id/reassign', async (req, res) => {
     const b = req.body ?? {};
     const patch: ReassignPatch = {};
     if (b.masterId !== undefined) {
-      if (!isInt(b.masterId, 1, Number.MAX_SAFE_INTEGER)) throw bad('Мастер не найден');
-      patch.masterId = b.masterId;
+      patch.masterId = idField(b.masterId);
     }
     if (b.secondMasterId !== undefined) {
-      if (b.secondMasterId !== null && !isInt(b.secondMasterId, 1, Number.MAX_SAFE_INTEGER)) throw bad('Мастер не найден');
-      patch.secondMasterId = b.secondMasterId;
+      patch.secondMasterId = b.secondMasterId === null ? null : idField(b.secondMasterId);
     }
     patch.force = b.force === true;
-    res.json(await bookings.reassign(Number(req.params.id), patch));
+    res.json(await bookings.reassign(paramId(req.params.id), patch));
   });
 
   r.get('/week', async (req, res) => {
@@ -168,7 +163,7 @@ export function adminRouter(deps: AppDeps): Router {
   r.put('/shifts', async (req, res) => {
     const b = req.body ?? {};
     const date = bodyDate(b.date);
-    if (!isInt(b.masterId, 1, Number.MAX_SAFE_INTEGER)) throw bad('Мастер не найден');
+    if (!isInt(b.masterId, 1, 2147483647)) throw bad('Мастер не найден');
     if (!isInt(b.startMin, 0, 24 * 60) || !isInt(b.endMin, 0, 24 * 60) || b.startMin % STEP || b.endMin % STEP)
       throw bad('Неверный интервал смены');
     res.json(await schedule.setShift(b.masterId, date, { startMin: b.startMin, endMin: b.endMin }));
@@ -189,7 +184,7 @@ export function adminRouter(deps: AppDeps): Router {
 
   r.post('/replacements/bulk', async (req, res) => {
     const { bookingIds, toMasterId } = req.body ?? {};
-    if (!Array.isArray(bookingIds) || !bookingIds.every((i) => isInt(i, 1, Number.MAX_SAFE_INTEGER)) || !isInt(toMasterId, 1, Number.MAX_SAFE_INTEGER))
+    if (!Array.isArray(bookingIds) || !bookingIds.every((i) => isInt(i, 1, 2147483647)) || !isInt(toMasterId, 1, 2147483647))
       throw bad('Некорректный запрос');
     res.json(await schedule.bulkReassign(bookingIds, toMasterId));
   });
@@ -199,7 +194,7 @@ export function adminRouter(deps: AppDeps): Router {
   });
 
   r.patch('/masters/:id', async (req, res) => {
-    const id = Number(req.params.id);
+    const id = paramId(req.params.id);
     if (!(await repo.listMasters()).some((m) => m.id === id)) return void res.status(404).json({ error: 'not_found', message: 'Мастер не найден' });
     const b = req.body ?? {};
     const patch: Partial<Omit<Master, 'id'>> = {};

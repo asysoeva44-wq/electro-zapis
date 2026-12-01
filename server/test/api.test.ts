@@ -204,6 +204,44 @@ describe('admin API', () => {
   });
 });
 
+describe('input hardening', () => {
+  const garbage = [
+    { clientPhone: 123 },
+    { clientName: 123 },
+    { zones: 'face' },
+    { zones: [1] },
+    { masterId: 'x' },
+    { startMin: '600' },
+    { durationMin: null },
+    { date: 5 },
+  ];
+  for (const over of garbage)
+    it(`public and admin POST /bookings with ${JSON.stringify(over)} is 400`, async () => {
+      const m1 = (await repo.listMasters())[0];
+      const body = bookingBody({ masterId: m1.id, startMin: 600, ...over });
+      await request(app).post('/api/public/bookings').send(body).expect(400);
+      await request(app).post('/api/admin/bookings').set(PIN).send(body).expect(400);
+    });
+
+  it('bad ids and phone in cancel/reassign are not 500', async () => {
+    for (const id of ['abc', '99999999999999999999', '0'])
+      await request(app).post(`/api/public/bookings/${id}/cancel`).send({ phone: '89001112233' }).expect(404);
+    await request(app).post('/api/public/bookings/1/cancel').send({ phone: 123 }).expect(400);
+    await request(app).post('/api/admin/bookings/abc/cancel').set(PIN).expect(404);
+    await request(app).post('/api/admin/bookings/abc/reassign').set(PIN).send({}).expect(404);
+    await request(app).post('/api/admin/bookings/1/reassign').set(PIN).send({ masterId: 'x' }).expect(400);
+  });
+
+  it('admin /check rejects garbage', async () => {
+    await request(app).post('/api/admin/check').set(PIN).send({}).expect(400);
+    await request(app)
+      .post('/api/admin/check')
+      .set(PIN)
+      .send({ date: THU, masterId: 'a', startMin: 'b', durationMin: {} })
+      .expect(400);
+  });
+});
+
 describe('misc', () => {
   it('unknown /api route is JSON 404, malformed JSON is 400', async () => {
     const r = await request(app).get('/api/nope').expect(404);

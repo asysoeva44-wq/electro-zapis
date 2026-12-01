@@ -2,24 +2,9 @@ import { Router } from 'express';
 import { freeSlots, type DayContext } from '../../../shared/availability';
 import { addDays, normalizePhone } from '../../../shared/time';
 import { DURATIONS, ZONES } from '../../../shared/zones';
-import { BookingError, HORIZON_DAYS, type CreateBookingInput } from '../services/bookings';
+import { HORIZON_DAYS, type CreateBookingInput } from '../services/bookings';
 import type { AppDeps } from './app';
-
-export const bad = (message: string) => new BookingError('validation', message);
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-export function queryDate(v: unknown, name = 'date'): string {
-  if (typeof v !== 'string' || !DATE_RE.test(v)) throw bad(`Недопустимая дата: ${name}`);
-  const d = new Date(`${v}T00:00:00Z`);
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) throw bad(`Недопустимая дата: ${name}`);
-  return v;
-}
-
-export function queryInt(v: unknown, name: string): number {
-  if (typeof v !== 'string' || !/^-?\d+$/.test(v)) throw bad(`Недопустимое значение: ${name}`);
-  return Number(v);
-}
+import { bad, paramId, parseBookingBody, queryDate, queryInt } from './validate';
 
 /** Query of /slots: masterId, date, durationMin, fourHands -> free start minutes (Moscow "now" applied). */
 export async function loadSlots(deps: AppDeps, query: Record<string, unknown>): Promise<number[]> {
@@ -67,21 +52,10 @@ export function publicRouter(deps: AppDeps): Router {
 
   r.post('/bookings', async (req, res) => {
     const b = req.body ?? {};
-    const tg =
-      typeof b.tgInitData === 'string' && b.tgInitData && deps.verifyTelegram ? deps.verifyTelegram(b.tgInitData) : null;
+    if (b.tgInitData !== undefined && typeof b.tgInitData !== 'string') throw bad('Некорректный запрос');
+    const tg = b.tgInitData && deps.verifyTelegram ? deps.verifyTelegram(b.tgInitData) : null;
     // clients never get to force or pick a second master
-    const input: CreateBookingInput = {
-      masterId: b.masterId,
-      date: b.date,
-      startMin: b.startMin,
-      durationMin: b.durationMin,
-      zones: b.zones,
-      fourHands: b.fourHands === true,
-      clientName: b.clientName,
-      clientPhone: b.clientPhone,
-      telegramId: tg ? tg.userId : null,
-      source: 'client',
-    };
+    const input: CreateBookingInput = { ...parseBookingBody(b), telegramId: tg ? tg.userId : null, source: 'client' };
     res.json(await bookings.create(input));
   });
 
@@ -106,7 +80,9 @@ export function publicRouter(deps: AppDeps): Router {
   });
 
   r.post('/bookings/:id/cancel', async (req, res) => {
-    res.json(await bookings.cancelByClient(Number(req.params.id), req.body?.phone));
+    const phone = req.body?.phone;
+    if (typeof phone !== 'string') throw bad('Укажите корректный номер телефона');
+    res.json(await bookings.cancelByClient(paramId(req.params.id), phone));
   });
 
   return r;
