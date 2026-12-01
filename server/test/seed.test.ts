@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Db } from '../src/db/db';
 import { Repo } from '../src/db/repo';
 import { seedDemo, ensureSeeded } from '../src/db/seed';
-import { checkSlot, tableLoad } from '../../shared/availability';
+import { checkSlot, freeSlots, tableLoad } from '../../shared/availability';
 import { overstaffWarnings, weekDates } from '../../shared/schedule';
 import { addDays, mondayOf } from '../../shared/time';
 
@@ -56,8 +56,31 @@ describe('seedDemo', () => {
     const loads = [...new Set(active.map((b) => b.date))].map((d) =>
       tableLoad({ date: d, masters, shifts, bookings, settings }),
     );
-    expect(Math.max(...loads)).toBeGreaterThanOrEqual(50);
+    expect(Math.max(...loads)).toBeGreaterThanOrEqual(40);
+    expect(new Set(active.map((b) => b.source))).toEqual(new Set(['client', 'admin']));
     expect(Math.max(...loads)).toBeLessThanOrEqual(100);
+  });
+
+  it('leaves free 60-minute slots for clients', async () => {
+    const masters = await repo.listMasters();
+    const settings = await repo.getSettings();
+    const to = addDays(TODAY, 13);
+    const shifts = await repo.shiftsBetween(TODAY, to);
+    const bookings = await repo.bookingsBetween(TODAY, to);
+    let masterDays = 0;
+    let withFree = 0;
+    for (let i = 0; i < 14; i++) {
+      const date = addDays(TODAY, i);
+      const ctx = { date, masters, shifts: shifts.filter((s) => s.date === date), bookings, settings };
+      const working = masters.filter((m) => ctx.shifts.some((s) => s.masterId === m.id));
+      const free = working.map(
+        (m) => freeSlots(ctx, { masterId: m.id, durationMin: 60, fourHands: false }).length,
+      );
+      masterDays += working.length;
+      withFree += free.filter((n) => n >= 1).length;
+      if (working.length >= 2) expect(free.filter((n) => n >= 3).length, date).toBeGreaterThanOrEqual(2);
+    }
+    expect(withFree / masterDays).toBeGreaterThanOrEqual(0.85);
   });
 
   it('has exactly one overstaffed day per week for 3 weeks', async () => {

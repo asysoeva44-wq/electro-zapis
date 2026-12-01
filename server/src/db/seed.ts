@@ -1,4 +1,4 @@
-import { checkSlot, tableLoad, type DayContext } from '../../../shared/availability';
+import { checkSlot, masterBusyMinutes, tableLoad, type DayContext } from '../../../shared/availability';
 import { addDays, formatDate, formatTime, mondayOf } from '../../../shared/time';
 import type { Booking, Master, Shift } from '../../../shared/types';
 import type { ZoneId } from '../../../shared/zones';
@@ -139,10 +139,16 @@ export async function seedDemo(repo: Repo, today: string): Promise<void> {
   // random fill to a target table load per day
   for (let offset = 0; offset < 14; offset++) {
     const date = addDays(today, offset);
-    const target = 50 + Math.floor(rnd() * 31);
+    const target = 40 + Math.floor(rnd() * 21);
     for (let attempt = 0; attempt < 400 && tableLoad(ctxOf(date)) < target; attempt++) {
       const working = masters.filter((m) => ctxOf(date).shifts.some((s) => s.masterId === m.id));
-      const m = pick(rnd, working);
+      // keep each master under ~45% of their shift so free slots remain for clients
+      const open = working.filter((w) => {
+        const sh = ctxOf(date).shifts.find((x) => x.masterId === w.id)!;
+        return masterBusyMinutes(ctxOf(date), w.id) <= 0.45 * (sh.endMin - sh.startMin);
+      });
+      if (open.length === 0) break;
+      const m = pick(rnd, open);
       const male = m.doesMale && rnd() < 0.18;
       const dur = male ? pick(rnd, [60, 90, 120]) : pick(rnd, [30, 60, 60, 90, 90, 90, 120, 120]);
       const zones = male ? pick(rnd, MALE_ZONES) : pick(rnd, ZONE_SETS[dur]);
