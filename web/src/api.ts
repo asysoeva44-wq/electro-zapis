@@ -118,7 +118,8 @@ export interface AdminDay {
   masters: Master[];
   shifts: Shift[];
   bookings: Booking[];
-  load: unknown;
+  /** Integer percent of table-minutes used; may exceed 100. */
+  load: number;
   replacementIds: number[];
   warnings: WarningItem[];
   unread: number;

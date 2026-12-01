@@ -12,9 +12,21 @@ interface Props {
   onName: (name: string) => void;
   onPhone: (phone: string) => void;
   onConsent: (consent: boolean) => void;
+  /** Admin enters a client's contacts: no consent checkbox. Default true. */
+  showConsent?: boolean;
+  namePlaceholder?: string;
 }
 
-export function ContactsStep({ name, phone, consent, onName, onPhone, onConsent }: Props) {
+export function ContactsStep({
+  name,
+  phone,
+  consent,
+  onName,
+  onPhone,
+  onConsent,
+  showConsent = true,
+  namePlaceholder = 'Как к вам обращаться',
+}: Props) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
@@ -25,7 +37,7 @@ export function ContactsStep({ name, phone, consent, onName, onPhone, onConsent 
           id="client-name"
           type="text"
           autoComplete="given-name"
-          placeholder="Как к вам обращаться"
+          placeholder={namePlaceholder}
           value={name}
           onChange={(e) => onName(e.target.value)}
           className={inputClass}
@@ -37,15 +49,17 @@ export function ContactsStep({ name, phone, consent, onName, onPhone, onConsent 
         </label>
         <PhoneInput id="client-phone" value={phone} onChange={onPhone} />
       </div>
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm">
-        <input
-          type="checkbox"
-          checked={consent}
-          onChange={(e) => onConsent(e.target.checked)}
-          className="h-5 w-5 shrink-0 accent-pink-500"
-        />
-        <span>Согласна на обработку персональных данных</span>
-      </label>
+      {showConsent && (
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => onConsent(e.target.checked)}
+            className="h-5 w-5 shrink-0 accent-pink-500"
+          />
+          <span>Согласна на обработку персональных данных</span>
+        </label>
+      )}
     </div>
   );
 }

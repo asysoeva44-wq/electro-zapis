@@ -1,23 +1,26 @@
 import type { Config } from 'tailwindcss';
 
+/** CSS-variable colour that still honours Tailwind opacity modifiers (`bg-danger/10`). */
+const c = (v: string) => `color-mix(in srgb, var(${v}) calc(<alpha-value> * 100%), transparent)`;
+
 export default {
   content: ['./web/index.html', './web/src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
         pink: {
-          50: 'var(--pink-50)',
-          100: 'var(--pink-100)',
-          200: 'var(--pink-200)',
-          300: 'var(--pink-300)',
-          500: 'var(--pink-500)',
-          700: 'var(--pink-700)',
+          50: c('--pink-50'),
+          100: c('--pink-100'),
+          200: c('--pink-200'),
+          300: c('--pink-300'),
+          500: c('--pink-500'),
+          700: c('--pink-700'),
         },
-        ink: 'var(--ink)',
-        muted: 'var(--muted)',
-        bg: 'var(--bg)',
-        danger: 'var(--danger)',
-        ok: 'var(--ok)',
+        ink: c('--ink'),
+        muted: c('--muted'),
+        bg: c('--bg'),
+        danger: c('--danger'),
+        ok: c('--ok'),
       },
       fontFamily: {
         sans: ['-apple-system', '"SF Pro Text"', 'Inter', 'sans-serif'],
