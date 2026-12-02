@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* colour channels (r g b) so Tailwind opacity modifiers work: rgb(var(--x) / <alpha-value>) */
+  --pink-50: 251 244 242; /* #FBF4F2 */
+  --pink-100: 245 228 224; /* #F5E4E0 */
+  --pink-200: 237 207 200; /* #EDCFC8 */
+  --pink-300: 226 180 170; /* #E2B4AA */
+  --pink-500: 201 139 126; /* #C98B7E */
+  --pink-700: 142 90 79; /* #8E5A4F */
+  --ink: 43 35 33; /* #2B2321 */
+  --muted: 122 110 107; /* #7A6E6B */
+  --bg: 255 252 251; /* #FFFCFB */
+  --danger: 194 65 59; /* #C2413B */
+  --ok: 62 142 99; /* #3E8E63 */
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: rgb(var(--bg));
+  color: rgb(var(--ink));
+  font-family: -apple-system, "SF Pro Text", Inter, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
