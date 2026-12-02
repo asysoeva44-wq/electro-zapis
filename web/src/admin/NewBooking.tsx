@@ -15,10 +15,12 @@ import { ZonesStep } from '../client/steps/ZonesStep';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/Toast';
 import { NOTIFIED, useAdmin } from './adminContext';
+import { DAYS_AROUND } from './Diary';
 
 const TITLES = ['Мастер', 'Зоны', 'Длительность', 'День и время', 'Клиентка'];
 const STEPS = TITLES.length;
-const DAYS_AHEAD = 60;
+/** Today and the days after it that the diary strip shows. */
+const DAYS_AHEAD = DAYS_AROUND + 1;
 /** A forced four-hands booking with nobody free is saved without a second master (server keeps it null). */
 export const NO_SECOND_TEXT = 'Нет свободного второго мастера — назначьте его потом в карточке записи';
 

@@ -9,8 +9,12 @@ import { useToast } from '../ui/Toast';
 import { AdminContext, type AdminContextValue } from './adminContext';
 import { Diary } from './Diary';
 import { Login } from './Login';
+import { Masters } from './Masters';
 import { NewBooking } from './NewBooking';
 import { Notifications } from './Notifications';
+import { Replacements } from './Replacements';
+import { Settings as SettingsScreen } from './Settings';
+import { Timesheet } from './Timesheet';
 
 const TABS: Tab[] = [
   { to: '/admin', label: 'Ежедневник', end: true },
@@ -73,7 +77,7 @@ export function AdminApp() {
   }, [authed, attempt, logout]);
 
   const value = useMemo<AdminContextValue | null>(
-    () => (settings ? { settings, unread, setUnread, diaryDate, setDiaryDate, onError } : null),
+    () => (settings ? { settings, setSettings, unread, setUnread, diaryDate, setDiaryDate, onError } : null),
     [settings, unread, diaryDate, onError],
   );
 
@@ -114,10 +118,10 @@ export function AdminApp() {
               <Routes>
                 <Route index element={<Diary />} />
                 <Route path="notifications" element={<Notifications />} />
-                <Route path="timesheet" element={<Placeholder />} />
-                <Route path="masters" element={<Placeholder />} />
-                <Route path="settings" element={<Placeholder />} />
-                <Route path="replacements" element={<Placeholder />} />
+                <Route path="timesheet" element={<Timesheet />} />
+                <Route path="masters" element={<Masters />} />
+                <Route path="settings" element={<SettingsScreen />} />
+                <Route path="replacements" element={<Replacements />} />
                 <Route path="*" element={<Diary />} />
               </Routes>
             </Shell>
@@ -164,18 +168,6 @@ function Shell({ unread, children }: { unread: number; children: ReactNode }) {
         {children}
       </main>
       <TabBar tabs={TABS} />
-    </div>
-  );
-}
-
-/** Screens built in the next task; here only so navigation has somewhere real to go. */
-function Placeholder() {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-center">
-      <p className="text-muted">Этот раздел появится в следующей версии демо</p>
-      <Link to="/admin" className="flex min-h-[44px] items-center px-4 font-medium text-pink-700">
-        К ежедневнику
-      </Link>
     </div>
   );
 }

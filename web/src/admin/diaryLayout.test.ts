@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Booking, Master, Shift } from '../../../shared/types';
 import type { AdminDay } from '../api';
-import { diaryLayout, PX_PER_MIN } from './diaryLayout';
+import { diaryLayout, PX_PER_MIN, warningLine } from './diaryLayout';
 
 const DATE = '2026-12-07';
 const OPEN = 9 * 60;
@@ -113,5 +113,21 @@ describe('diaryLayout', () => {
       [early.id, null],
       [late.id, 'forced'],
     ]);
+  });
+});
+
+describe('warningLine', () => {
+  const w = (startMin: number, endMin: number) => ({
+    startMin,
+    endMin,
+    count: 5,
+    limit: 4,
+    text: `Столов не хватит: 5 мастеров на 4 стола, ${startMin}–${endMin}`,
+  });
+  it('shortens a single warning to its interval so it fits one line', () => {
+    expect(warningLine([w(720, 900)])).toBe('Столов не хватит: 12:00–15:00');
+  });
+  it('folds several warnings into one line of intervals', () => {
+    expect(warningLine([w(720, 900), w(1020, 1080)])).toBe('Столов не хватит: 12:00–15:00, 17:00–18:00');
   });
 });

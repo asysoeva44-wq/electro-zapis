@@ -1,5 +1,6 @@
 import type { Booking, Master, Shift } from '../../../shared/types';
-import type { AdminDay } from '../api';
+import { formatTime } from '../../../shared/time';
+import type { AdminDay, WarningItem } from '../api';
 
 /** Vertical scale of the diary: 1 minute = 1.2px (1 hour = 72px). */
 export const PX_PER_MIN = 1.2;
@@ -64,4 +65,17 @@ export function diaryLayout(day: AdminDay, openMin: number, _closeMin: number): 
     columns.push({ master, shift, blocks, free: free.filter((f) => f.endMin > f.startMin) });
   }
   return { columns };
+}
+
+/**
+ * The day's overstaff warnings as one short line of intervals, so they do not push the grid down;
+ * the full «5 мастеров на 4 стола» text stays in the timesheet.
+ */
+export function warningLine(warnings: WarningItem[]): string {
+  const spans = warnings.map((w) =>
+    typeof w.startMin === 'number' && typeof w.endMin === 'number'
+      ? `${formatTime(w.startMin)}–${formatTime(w.endMin)}`
+      : w.text,
+  );
+  return `Столов не хватит: ${spans.join(', ')}`;
 }

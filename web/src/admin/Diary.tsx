@@ -7,9 +7,10 @@ import { api, type AdminDay } from '../api';
 import { DayStrip } from '../ui/DayStrip';
 import { pluralRu, useAdmin } from './adminContext';
 import { BookingSheet } from './BookingSheet';
-import { ALERT_TEXT, diaryLayout, PX_PER_MIN, type DiaryBlock, type DiaryColumn } from './diaryLayout';
+import { ALERT_TEXT, diaryLayout, PX_PER_MIN, warningLine, type DiaryBlock, type DiaryColumn } from './diaryLayout';
 
-const DAYS_AROUND = 30;
+/** The strip shows this many days before and after today. */
+export const DAYS_AROUND = 30;
 const AXIS_W = 44;
 const HEADER_H = 40;
 
@@ -70,7 +71,7 @@ export function Diary() {
   const openAlert = openBooking && shown ? alertOf(openBooking, shown) : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div ref={stripRef}>
         <DayStrip days={days} value={date} onChange={setDate} />
       </div>
@@ -173,7 +174,7 @@ function DayView({ day, openMin, closeMin, only, onOnly, onOpen, onReplacements 
         <button
           type="button"
           onClick={onReplacements}
-          className="flex min-h-[48px] items-center justify-between gap-2 rounded-2xl bg-danger px-4 text-left text-sm font-semibold text-white active:opacity-90"
+          className="flex min-h-[44px] items-center justify-between gap-2 rounded-2xl bg-danger px-4 text-left text-sm font-semibold text-white active:opacity-90"
         >
           <span>
             {replacements} {pluralRu(replacements, 'запись требует', 'записи требуют', 'записей требуют')} замены
@@ -181,11 +182,9 @@ function DayView({ day, openMin, closeMin, only, onOnly, onOpen, onReplacements 
           <span aria-hidden>›</span>
         </button>
       )}
-      {day.warnings.map((w, i) => (
-        <p key={i} className="rounded-2xl bg-pink-50 px-3 py-2 text-sm text-pink-700">
-          ⚠ {w.text}
-        </p>
-      ))}
+      {day.warnings.length > 0 && (
+        <p className="rounded-2xl bg-pink-50 px-3 py-1.5 text-sm leading-snug text-pink-700">⚠ {warningLine(day.warnings)}</p>
+      )}
 
       {columns.length === 0 ? (
         <p className="rounded-2xl bg-pink-50 px-4 py-8 text-center text-muted">В этот день никто не работает и записей нет</p>

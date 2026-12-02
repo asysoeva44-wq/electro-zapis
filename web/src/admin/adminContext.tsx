@@ -3,6 +3,8 @@ import type { Settings } from '../../../shared/types';
 
 export interface AdminContextValue {
   settings: Settings;
+  /** Replaces the loaded settings after the Settings screen saves or the demo is reset. */
+  setSettings: (s: Settings) => void;
   /** Unread salon notifications (bell badge). */
   unread: number;
   setUnread: (n: number) => void;
