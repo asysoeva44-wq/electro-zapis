@@ -40,6 +40,18 @@ describe('SlotStep empty day', () => {
     expect(shorter).toHaveBeenCalled();
   });
 
+  it('on a failed load offers a retry instead of «no free time» and hints', () => {
+    const onRetry = vi.fn();
+    render(
+      <SlotStep {...base} slotsError onRetry={onRetry} nearestSearching onNearest={() => {}} onShorterDuration={() => {}} />,
+    );
+    expect(screen.queryByText('На этот день свободных окон нет')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ищем ближайший свободный день…')).not.toBeInTheDocument();
+    expect(screen.queryByText(/длительность/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(onRetry).toHaveBeenCalled();
+  });
+
   it('suggests a shorter duration alone', () => {
     render(<SlotStep {...base} onShorterDuration={() => {}} />);
     expect(screen.getByRole('button', { name: 'Выберите меньшую длительность — так окон больше' })).toBeInTheDocument();

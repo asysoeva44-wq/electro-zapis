@@ -21,6 +21,9 @@ interface Props {
    * Without it only free slots are shown (client mode).
    */
   allTimes?: number[];
+  /** The slots request failed (client mode): `slots` is empty but the day is not known to be full. */
+  slotsError?: boolean;
+  onRetry?: () => void;
   /** Empty-day help (client mode). The nearest later day with slots; null when there is none. */
   nearestDate?: string | null;
   /** The nearest free day is still being looked up. */
@@ -32,7 +35,7 @@ interface Props {
   onShorterDuration?: () => void;
 }
 
-export function SlotStep({ days, date, slots, startMin, onDate, onSlot, allTimes, ...help }: Props) {
+export function SlotStep({ days, date, slots, startMin, onDate, onSlot, allTimes, slotsError, onRetry, ...help }: Props) {
   if (days === null) return <p className="py-8 text-center text-muted">Загружаем расписание…</p>;
   if (!allTimes && !days.some((d) => d.working))
     return <p className="py-8 text-center text-muted">У мастера нет рабочих дней в ближайшие две недели</p>;
@@ -47,6 +50,13 @@ export function SlotStep({ days, date, slots, startMin, onDate, onSlot, allTimes
         <p className="py-6 text-center text-muted">Ищем свободное время…</p>
       ) : allTimes ? (
         <AllTimes times={allTimes} free={slots} startMin={startMin} onSlot={onSlot} />
+      ) : slots.length === 0 && slotsError && onRetry ? (
+        <div className="flex flex-col items-center gap-2 rounded-2xl bg-pink-50 px-4 py-6 text-center">
+          <p className="text-muted">Не удалось загрузить свободное время</p>
+          <button type="button" className={LINK} onClick={onRetry}>
+            Повторить
+          </button>
+        </div>
       ) : slots.length === 0 ? (
         <EmptyDay {...help} />
       ) : (

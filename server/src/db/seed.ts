@@ -162,31 +162,50 @@ async function seedInTx(repo: Repo, today: string): Promise<void> {
   };
   const earliest = (date: string) => (date === today ? 12 * H : settings.openMin);
 
-  // one booking cancelled by the salon (placed first: cancelled bookings never occupy anything)
-  place(addDays(today, 5), masters[0].id, 15 * H, 60, ['armpits', 'bikini'], { status: 'cancelled_salon' });
-
-  // two four-hands bookings
-  for (const offset of [2, 9]) {
+  /** Masters who have a LONG four-hands window on the day before any seeded booking. */
+  const keepByDate = new Map<string, Set<number>>();
+  for (let offset = 0; offset < 14; offset++) {
     const date = addDays(today, offset);
-    let done = false;
-    for (let start = 12 * H; start <= 15 * H && !done; start += 30)
-      for (const m of masters)
-        if (place(date, m.id, start, 120, ['legs_upper', 'legs_lower', 'arms'], { fourHands: true })) {
-          done = true;
-          break;
-        }
+    const ctx = ctxOf(date);
+    keepByDate.set(
+      date,
+      new Set(ctx.shifts.filter((s) => hasSlot(ctx, s.masterId, LONG, true)).map((s) => s.masterId)),
+    );
+  }
+  const keepOf = (date: string) => keepByDate.get(date) ?? new Set<number>();
+
+  // one booking cancelled by the salon, on the first day from today+5 that Мастер 1 works
+  // (cancelled bookings never occupy anything, so no guard is needed)
+  for (let offset = 5; offset < 14; offset++)
+    if (place(addDays(today, offset), masters[0].id, 15 * H, 60, ['armpits', 'bikini'], { status: 'cancelled_salon' }))
+      break;
+
+  // Fixed showcase bookings go through the same guard as the random fill, so they can never
+  // take away a master's long window whatever weekday `today` falls on.
+  // two four-hands bookings, around midday from today+2 and today+9 (next day if that one does not fit)
+  for (const first of [2, 9]) {
+    fourHands: for (let offset = first; offset < Math.min(first + 4, 14); offset++) {
+      const date = addDays(today, offset);
+      for (let start = 12 * H; start <= 17 * H; start += 30)
+        for (const m of masters)
+          if (
+            place(date, m.id, start, 120, ['legs_upper', 'legs_lower', 'arms'], { fourHands: true, keep: keepOf(date) })
+          )
+            break fourHands;
+    }
   }
   // one full-body booking, on the first day from today+4 that Мастер 1 works
-  fullBody: for (let offset = 4; offset < 14; offset++)
+  fullBody: for (let offset = 4; offset < 14; offset++) {
+    const date = addDays(today, offset);
     for (let start = 10 * H; start <= 14 * H; start += 30)
-      if (place(addDays(today, offset), masters[0].id, start, 180, ['full_body'])) break fullBody;
+      if (place(date, masters[0].id, start, 180, ['full_body'], { keep: keepOf(date) })) break fullBody;
+  }
 
   // Fill each day to a target table load. Bookings cluster next to each other (mornings a bit
   // busier), and a placement is undone if it would take away a master's last long window.
   for (let offset = 0; offset < 14; offset++) {
     const date = addDays(today, offset);
-    const ctx0 = ctxOf(date);
-    const keep = new Set(ctx0.shifts.filter((s) => hasSlot(ctx0, s.masterId, LONG, true)).map((s) => s.masterId));
+    const keep = keepOf(date);
     const target = LOAD_MIN + Math.floor(rnd() * LOAD_SPAN);
     for (let attempt = 0; attempt < 300 && tableLoad(ctxOf(date)) < target; attempt++) {
       const ctx = ctxOf(date);

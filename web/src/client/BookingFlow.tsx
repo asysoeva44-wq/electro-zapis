@@ -35,7 +35,7 @@ export function BookingFlow() {
   const [draft, dispatch] = useReducer(reduce, initialDraft);
   const [days, setDays] = useState<DayInfo[] | null>(null);
   /** Slots tagged with the request they answer, so stale ones never show against a new choice. */
-  const [slotsResult, setSlotsResult] = useState<{ key: string; slots: number[] } | null>(null);
+  const [slotsResult, setSlotsResult] = useState<{ key: string; slots: number[]; failed?: boolean } | null>(null);
   const [slotsAttempt, setSlotsAttempt] = useState(0);
 
   const [name, setName] = useState(() => tgUserName() ?? '');
@@ -87,6 +87,7 @@ export function BookingFlow() {
 
   const slotsKey = `${masterId}|${date}|${durationMin}|${fourHands}|${slotsAttempt}`;
   const slots = slotsResult?.key === slotsKey ? slotsResult.slots : null;
+  const slotsFailed = slotsResult?.key === slotsKey && slotsResult.failed === true;
   /** Slots already fetched, by the same key; shown at once and refreshed when a day is opened. */
   const slotsCache = useRef(new Map<string, number[]>());
   /** Nearest later day with slots for the empty chosen day, tagged with the chosen day's key. */
@@ -106,7 +107,8 @@ export function BookingFlow() {
       .catch((e) => {
         if (cancelled) return;
         toast(errorText(e));
-        setSlotsResult({ key: slotsKey, slots: [] });
+        // keep a cached answer if there is one; otherwise say the load failed (not «no free time»)
+        if (!cached) setSlotsResult({ key: slotsKey, slots: [], failed: true });
       });
     return () => {
       cancelled = true;
@@ -114,7 +116,7 @@ export function BookingFlow() {
   }, [onSlotStep, masterId, date, durationMin, fourHands, slotsKey, toast]);
 
   // an empty day: look for the nearest later working day with slots, one day at a time
-  const emptyDay = slots !== null && slots.length === 0;
+  const emptyDay = slots !== null && slots.length === 0 && !slotsFailed;
   const laterDays = useMemo(() => (days && date ? laterWorkingDays(days, date) : []), [days, date]);
   useEffect(() => {
     if (!onSlotStep || !emptyDay || masterId === undefined) return;
@@ -291,6 +293,8 @@ export function BookingFlow() {
           startMin={draft.startMin}
           onDate={(d) => dispatch({ type: 'date', date: d })}
           onSlot={(s) => dispatch({ type: 'slot', startMin: s })}
+          slotsError={slotsFailed}
+          onRetry={() => setSlotsAttempt((n) => n + 1)}
           nearestDate={nearestDate}
           nearestSearching={nearestSearching}
           onNearest={(d) => dispatch({ type: 'date', date: d })}
