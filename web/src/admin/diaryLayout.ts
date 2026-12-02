@@ -72,10 +72,11 @@ export function diaryLayout(day: AdminDay, openMin: number, _closeMin: number): 
  * the full «5 мастеров на 4 стола» text stays in the timesheet.
  */
 export function warningLine(warnings: WarningItem[]): string {
+  const prefix = 'Столов не хватит: ';
   const spans = warnings.map((w) =>
     typeof w.startMin === 'number' && typeof w.endMin === 'number'
       ? `${formatTime(w.startMin)}–${formatTime(w.endMin)}`
-      : w.text,
+      : w.text.replace(prefix, ''),
   );
-  return `Столов не хватит: ${spans.join(', ')}`;
+  return prefix + spans.join(', ');
 }

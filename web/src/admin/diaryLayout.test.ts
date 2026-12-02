@@ -130,4 +130,8 @@ describe('warningLine', () => {
   it('folds several warnings into one line of intervals', () => {
     expect(warningLine([w(720, 900), w(1020, 1080)])).toBe('Столов не хватит: 12:00–15:00, 17:00–18:00');
   });
+  it('falls back to the server text without repeating its prefix', () => {
+    const bare = { text: 'Столов не хватит: 5 мастеров на 4 стола, 12:00–15:00' };
+    expect(warningLine([bare, w(1020, 1080)])).toBe('Столов не хватит: 5 мастеров на 4 стола, 12:00–15:00, 17:00–18:00');
+  });
 });

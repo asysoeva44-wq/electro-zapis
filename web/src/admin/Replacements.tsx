@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatDate, formatTime } from '../../../shared/time';
-import type { Booking, Master } from '../../../shared/types';
+import type { Booking, Master, Shift } from '../../../shared/types';
 import { api, type Replacement } from '../api';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
 import { useToast } from '../ui/Toast';
-import { NOTIFIED, useAdmin } from './adminContext';
+import { NOTIFIED, pluralRu, useAdmin } from './adminContext';
 import { BookingSheet } from './BookingSheet';
 import { zonesShort } from './Diary';
+import { offShift } from './offShift';
 
 /** Bookings whose master is no longer on shift: move each to a free master or cancel it (spec 5.8). */
 export function Replacements() {
@@ -16,6 +17,8 @@ export function Replacements() {
   const toast = useToast();
   const [items, setItems] = useState<Replacement[] | null>(null);
   const [masters, setMasters] = useState<Master[]>([]);
+  /** Shifts of every date in the list, to tell who of a booking's masters is off shift. */
+  const [shifts, setShifts] = useState<Shift[]>([]);
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [bulkTo, setBulkTo] = useState<number | null>(null);
@@ -25,8 +28,11 @@ export function Replacements() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([api.admin.replacements(), api.admin.masters()])
-      .then(([list, ms]) => {
+      .then(async ([list, ms]) => {
+        const dates = [...new Set(list.map((i) => i.booking.date))];
+        const days = await Promise.all(dates.map((d) => api.admin.day(d)));
         if (cancelled) return;
+        setShifts(days.flatMap((d) => d.shifts));
         setItems(list);
         setMasters(ms);
       })
@@ -40,6 +46,10 @@ export function Replacements() {
   const active = masters.filter((m) => m.active).sort((a, b) => a.sortOrder - b.sortOrder);
   const nameOf = (id: number) => masters.find((m) => m.id === id)?.name ?? `Мастер #${id}`;
   const bulkMaster = active.find((m) => m.id === bulkTo) ?? active[0] ?? null;
+  const kindOf = (b: Booking) => offShift(b, shifts, nameOf);
+  // a booking short of only its second master keeps its main master, so a bulk move skips it
+  const movable = (items ?? []).filter((i) => kindOf(i.booking).kind === 'primary');
+  const secondOnly = (items?.length ?? 0) - movable.length;
 
   /** Runs one action, then always refetches: the list changes after every move or cancel. */
   const run = async (action: () => Promise<string>) => {
@@ -62,10 +72,10 @@ export function Replacements() {
 
   const moveAll = () =>
     bulkMaster &&
-    items &&
+    movable.length > 0 &&
     run(async () => {
       const r = await api.admin.bulkReassign(
-        items.map((i) => i.booking.id),
+        movable.map((i) => i.booking.id),
         bulkMaster.id,
       );
       return `Переведено: ${r.moved.length}, не удалось: ${r.skipped.length}`;
@@ -103,9 +113,15 @@ export function Replacements() {
             </option>
           ))}
         </select>
-        <Button full disabled={busy || !bulkMaster} onClick={moveAll}>
+        <Button full disabled={busy || !bulkMaster || movable.length === 0} onClick={moveAll}>
           {bulkMaster ? `Перевести всех к ${bulkMaster.name}` : 'Перевести всех'}
         </Button>
+        {secondOnly > 0 && (
+          <p className="text-sm text-muted">
+            Не переводятся: {secondOnly} {pluralRu(secondOnly, 'запись', 'записи', 'записей')}, где нужен только второй
+            мастер. Выберите его в карточке записи.
+          </p>
+        )}
       </section>
 
       {dates.map((date) => (
@@ -114,7 +130,9 @@ export function Replacements() {
           {items
             .filter((i) => i.booking.date === date)
             .sort((x, y) => x.booking.startMin - y.booking.startMin)
-            .map(({ booking: b, candidates }) => (
+            .map(({ booking: b, candidates }) => {
+              const off = kindOf(b);
+              return (
               <article key={b.id} className="flex flex-col gap-3 rounded-3xl border-2 border-danger/60 bg-white px-4 py-3">
                 <button type="button" onClick={() => setDetails(b)} className="flex min-h-[44px] flex-col items-start text-left">
                   <span className="text-sm font-semibold tabular-nums text-pink-700">
@@ -126,8 +144,16 @@ export function Replacements() {
                     {b.secondMasterId !== null && ` + ${nameOf(b.secondMasterId)} · в 4 руки`}
                     {b.zones.length > 0 && ` · ${zonesShort(b.zones)}`}
                   </span>
+                  {off.label && <span className="text-sm font-medium text-danger">{off.label}</span>}
                 </button>
-                {candidates.length === 0 ? (
+                {off.kind === 'second' ? (
+                  <>
+                    <p className="text-sm text-muted">Нет свободного второго мастера</p>
+                    <Button full variant="secondary" disabled={busy} onClick={() => setDetails(b)}>
+                      Выбрать второго мастера
+                    </Button>
+                  </>
+                ) : candidates.length === 0 ? (
                   <p className="text-sm text-muted">Свободных мастеров на это время нет</p>
                 ) : (
                   <div className="flex flex-col gap-2">
@@ -142,7 +168,8 @@ export function Replacements() {
                   Отменить
                 </Button>
               </article>
-            ))}
+              );
+            })}
         </section>
       ))}
 
@@ -180,7 +207,10 @@ export function Replacements() {
         booking={details}
         alert="replacement"
         masters={masters}
-        onClose={() => setDetails(null)}
+        onClose={() => {
+          setDetails(null);
+          refresh();
+        }}
         onChanged={refresh}
       />
     </div>
