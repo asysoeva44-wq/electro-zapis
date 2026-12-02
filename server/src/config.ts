@@ -11,7 +11,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.PORT) || 3000,
     databaseUrl: env.DATABASE_URL || null,
     botToken: env.TELEGRAM_BOT_TOKEN || env.BOT_TOKEN || null,
-    publicUrl: env.PUBLIC_URL || null,
+    publicUrl: env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || null,
     dataDir: env.DATA_DIR || 'data/pglite',
   };
 }

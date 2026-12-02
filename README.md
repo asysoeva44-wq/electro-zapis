@@ -22,7 +22,7 @@ With no env vars the server uses embedded PGlite in `data/pglite`, seeds demo da
 | `DATABASE_URL` | — | PostgreSQL connection string (Neon in the demo); unset means PGlite |
 | `DATA_DIR` | `data/pglite` | PGlite directory when `DATABASE_URL` is unset |
 | `TELEGRAM_BOT_TOKEN` | — | Bot token from @BotFather (`BOT_TOKEN` is accepted as a fallback); unset disables the bot |
-| `PUBLIC_URL` | — | Public HTTPS URL. With it the bot uses a webhook at `/api/telegram/webhook` and sets the Mini App menu button; without it the bot long-polls |
+| `PUBLIC_URL` | `RENDER_EXTERNAL_URL` | Optional public HTTPS URL (e.g. a custom domain). On Render it is not needed: `RENDER_EXTERNAL_URL`, set by Render automatically, is used. With a public URL the bot uses a webhook at `/api/telegram/webhook` and sets the Mini App menu button; without one the bot long-polls |
 | `TELEGRAM_WEBHOOK_SECRET` | derived from token | Optional override for the webhook `secret_token` |
 
 See `.env.example`. Deployment: `render.yaml` (Render Blueprint) and the step-by-step guide in `docs/deploy-ru.md`.

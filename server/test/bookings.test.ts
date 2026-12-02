@@ -223,7 +223,7 @@ describe('BookingService cancel', () => {
     expect(c.status).toBe('cancelled_salon');
     expect(sender.calls.at(-1)).toEqual({
       chatId: '555',
-      text: '❌ Ваша запись на сб, 5 дек, 14:00 отменена салоном. Запишитесь на другое время в боте.',
+      text: '❌ Ваша запись на сб, 5 дек, 14:00 отменена салоном. Запишитесь на другое время.',
     });
     expect((await rejection(service.cancelBySalon(b.id))).code).toBe('validation');
     expect((await rejection(service.cancelBySalon(12345))).code).toBe('not_found');
