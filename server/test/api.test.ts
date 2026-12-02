@@ -7,6 +7,7 @@ import { createApp } from '../src/http/app';
 import { Notifier } from '../src/services/notify';
 import { BookingService } from '../src/services/bookings';
 import { ScheduleService } from '../src/services/schedule';
+import type { Booking } from '../../shared/types';
 import { FakeSender, clockAt } from './helpers';
 
 const TODAY = '2026-12-01'; // Tuesday
@@ -47,6 +48,23 @@ const bookingBody = (over: object = {}) => ({
   ...over,
 });
 
+const raw = (over: Partial<Omit<Booking, 'id' | 'createdAt'>> = {}): Omit<Booking, 'id' | 'createdAt'> => ({
+  masterId: 1,
+  secondMasterId: null,
+  date: TODAY,
+  startMin: 600,
+  durationMin: 60,
+  zones: ['face'],
+  clientName: 'Мария',
+  clientPhone: '+79000000001',
+  telegramId: null,
+  source: 'admin',
+  status: 'active',
+  forced: true,
+  adminComment: null,
+  ...over,
+});
+
 describe('public API', () => {
   it('health and webhook', async () => {
     expect((await request(app).get('/api/health')).body).toEqual({ ok: true });
@@ -68,6 +86,32 @@ describe('public API', () => {
     expect(r.body[0]).toEqual({ date: TODAY, working: true });
     expect(r.body[4]).toEqual({ date: SAT, working: false });
     await request(app).get('/api/public/days').expect(400);
+  });
+
+  it('/days: today is not working once the shift is over (Moscow time)', async () => {
+    const masters = await repo.listMasters();
+    const m1 = masters[0]; // Tue 09:00-21:00
+    const patimat = masters[5]; // Tue 12:00-18:00
+    const at = (iso: string) =>
+      createApp({
+        repo,
+        bookings: new BookingService(repo, new Notifier(repo, null), clockAt(iso)),
+        schedule: new ScheduleService(repo, new BookingService(repo, new Notifier(repo, null), clockAt(iso))),
+        notifier: new Notifier(repo, null),
+        verifyTelegram: () => null,
+        webhook: (_req, res) => void res.json({}),
+      });
+    const days = async (a: ReturnType<typeof createApp>, id: number) =>
+      (await request(a).get(`/api/public/days?masterId=${id}`).expect(200)).body as { date: string; working: boolean }[];
+    // 17:30 Moscow: Патимат still has 30 minutes
+    expect((await days(at('2026-12-01T14:30:00Z'), patimat.id))[0]).toEqual({ date: TODAY, working: true });
+    // 17:31 Moscow rounds up to 18:00 = her shift end
+    expect((await days(at('2026-12-01T14:31:00Z'), patimat.id))[0]).toEqual({ date: TODAY, working: false });
+    const evening = at('2026-12-01T15:10:00Z'); // 18:10 Moscow
+    const p = await days(evening, patimat.id);
+    expect(p[0]).toEqual({ date: TODAY, working: false });
+    expect(p[1]).toEqual({ date: '2026-12-02', working: true }); // other days untouched
+    expect((await days(evening, m1.id))[0]).toEqual({ date: TODAY, working: true });
   });
 
   it('/slots: non-empty on a working day, empty on a day off, 400 on bad params', async () => {
@@ -133,6 +177,24 @@ describe('admin API', () => {
     expect(typeof r.body.unread).toBe('number');
     expect(Array.isArray(r.body.warnings)).toBe(true);
     await request(app).get('/api/admin/day?date=nope').set(PIN).expect(400);
+  });
+
+  it('/day: replacements skip started bookings; replacementCount matches the Replacements screen', async () => {
+    const m4 = (await repo.listMasters())[3]; // off on Tuesday; clock is 12:00 Moscow
+    const started = await repo.insertBooking(raw({ masterId: m4.id, date: TODAY, startMin: 600 }));
+    const later = await repo.insertBooking(raw({ masterId: m4.id, date: TODAY, startMin: 900 }));
+    const future = await repo.insertBooking(raw({ masterId: m4.id, date: '2026-12-08', startMin: 900 })); // also Tuesday
+    try {
+      const day = await request(app).get(`/api/admin/day?date=${TODAY}`).set(PIN).expect(200);
+      expect(day.body.replacementIds).toContain(later.id);
+      expect(day.body.replacementIds).not.toContain(started.id);
+      expect(day.body.replacementIds).not.toContain(future.id);
+      const screen = (await request(app).get('/api/admin/replacements').set(PIN).expect(200)).body as unknown[];
+      expect(screen.length).toBeGreaterThanOrEqual(2);
+      expect(day.body.replacementCount).toBe(screen.length);
+    } finally {
+      for (const b of [started, later, future]) await repo.updateBooking(b.id, { status: 'cancelled_salon' });
+    }
   });
 
   it('forced booking via API, check, reassign, cancel', async () => {

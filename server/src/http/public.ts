@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { freeSlots, type DayContext } from '../../../shared/availability';
 import { addDays, normalizePhone } from '../../../shared/time';
-import { DURATIONS, ZONES } from '../../../shared/zones';
+import { DURATIONS, STEP, ZONES } from '../../../shared/zones';
 import { HORIZON_DAYS, type CreateBookingInput } from '../services/bookings';
 import type { AppDeps } from './app';
 import { bad, paramId, parseBookingBody, queryDate, queryInt } from './validate';
@@ -35,13 +35,19 @@ export function publicRouter(deps: AppDeps): Router {
 
   r.get('/days', async (req, res) => {
     const masterId = queryInt(req.query.masterId, 'masterId');
-    const today = bookings.now().date;
+    const now = bookings.now();
+    const today = now.date;
     const last = addDays(today, HORIZON_DAYS - 1);
     const shifts = await repo.shiftsBetween(today, last);
+    // today counts only while the shift still has a bookable step left (now rounded up to 30 min)
+    const nextStep = Math.ceil(now.minutes / STEP) * STEP;
     res.json(
       Array.from({ length: HORIZON_DAYS }, (_, i) => {
         const date = addDays(today, i);
-        return { date, working: shifts.some((s) => s.masterId === masterId && s.date === date) };
+        const working = shifts.some(
+          (s) => s.masterId === masterId && s.date === date && (date !== today || s.endMin > nextStep),
+        );
+        return { date, working };
       }),
     );
   });

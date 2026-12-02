@@ -277,6 +277,13 @@ describe('BookingService.reassign', () => {
     expect(r).toMatchObject({ masterId: 3, forced: true });
   });
 
+  it('assigns a second master to a forced four-hands booking that has none', async () => {
+    const b = await repo.insertBooking(raw({ masterId: 1, secondMasterId: null, startMin: 840, forced: true }));
+    const r = await service.reassign(b.id, { secondMasterId: 3 });
+    expect(r).toMatchObject({ masterId: 1, secondMasterId: 3, forced: false });
+    expect((await repo.bookingById(b.id))!.secondMasterId).toBe(3);
+  });
+
   it('changing only the second master does not notify the client', async () => {
     const b = await service.create(input({ fourHands: true }));
     const before = sender.calls.length;

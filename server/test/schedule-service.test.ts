@@ -90,6 +90,17 @@ describe('ScheduleService.setShift', () => {
   });
 });
 
+describe('ScheduleService.setShift and started bookings', () => {
+  it('affected skips bookings that already started', async () => {
+    const today = '2026-12-01'; // NOW is 12:00 Moscow on this day
+    await repo.upsertShift({ masterId: 1, date: today, startMin: 540, endMin: 1260 });
+    await repo.insertBooking(raw({ date: today, startMin: 600 }));
+    const later = await repo.insertBooking(raw({ date: today, startMin: 780 }));
+    const { affected } = await schedule.setShift(1, today, null);
+    expect(affected.map((x) => x.id)).toEqual([later.id]);
+  });
+});
+
 describe('ScheduleService.copyWeek', () => {
   it('replaces next week and reports bookings that lost coverage', async () => {
     const monday = '2026-11-30';

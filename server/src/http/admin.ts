@@ -5,7 +5,7 @@ import { mondayOf } from '../../../shared/time';
 import type { Master, Settings } from '../../../shared/types';
 import { STEP } from '../../../shared/zones';
 import { seedDemo } from '../db/seed';
-import type { CreateBookingInput, ReassignPatch } from '../services/bookings';
+import { hasStarted, type CreateBookingInput, type ReassignPatch } from '../services/bookings';
 import type { AppDeps } from './app';
 import { loadSlots } from './public';
 import { bad, idField, isInt, paramId, parseBookingBody, queryDate, queryInt } from './validate';
@@ -59,9 +59,10 @@ export function adminRouter(deps: AppDeps): Router {
 
   r.get('/day', async (req, res) => {
     const date = queryDate(req.query.date);
-    const ctx = await bookings.dayContext(date);
+    const now = bookings.now();
+    const [ctx, replacements] = await Promise.all([bookings.dayContext(date), schedule.replacements(now.date)]);
     const replacementIds = ctx.bookings
-      .filter((b) => b.status === 'active')
+      .filter((b) => b.status === 'active' && !hasStarted(b, now))
       .filter((b) => {
         const nr = needsReplacement(b, ctx.shifts);
         return nr.primary || nr.second;
@@ -74,6 +75,7 @@ export function adminRouter(deps: AppDeps): Router {
       bookings: ctx.bookings,
       load: tableLoad(ctx),
       replacementIds,
+      replacementCount: replacements.length,
       warnings: overstaffWarnings(date, ctx.shifts, ctx.settings).map((w) => ({ ...w, text: overstaffText(w) })),
       unread: await repo.unreadSalonCount(),
     });

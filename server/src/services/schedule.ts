@@ -92,11 +92,12 @@ export class ScheduleService {
   }
 
   /**
-   * Re-picks lost second masters on `date` and returns the active bookings that still need
-   * a replacement (only those involving `masterId`, when given). Call inside the date lock.
+   * Re-picks lost second masters on `date` and returns the active, not yet started bookings that
+   * still need a replacement (only those involving `masterId`, when given). Call inside the date lock.
    */
   private async resolveDay(date: string, masterId?: number): Promise<Booking[]> {
     const ctx = await this.bookings.dayContext(date);
+    const now = this.bookings.now();
     const affected: Booking[] = [];
     for (const original of ctx.bookings) {
       if (original.status !== 'active') continue;
@@ -111,7 +112,8 @@ export class ScheduleService {
           continue;
         }
       }
-      if (nr.primary || nr.second) affected.push(original);
+      // same rule as the Replacements screen: a booking that already started is not offered
+      if ((nr.primary || nr.second) && !hasStarted(original, now)) affected.push(original);
     }
     return affected;
   }
