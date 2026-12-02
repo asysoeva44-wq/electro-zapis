@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ru">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<title>Онлайн-запись для салона «Апилус»</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!--
+  ССЫЛКА НА ДЕМО: замените все «[ссылка на демо]» на настоящий адрес демо-версии
+  (в кнопках «Открыть демо →» и в разделе «Как посмотреть демо»).
+-->
+<style>
+/* VOICE личное, тёплое письмо Патимат от автора, на «Вы»
+   IDEA буклет в мире самого приложения: пудрово-розовый, глубокий розово-коричневый
+   PICTURE настоящие экраны демо: клиентская запись и закулисье салона
+   COLOUR героя — тёплый розово-коричневый градиент, фон — пудровый, акцент — pink-700 из приложения
+   TYPE Cormorant Garamond + Manrope
+   LAYOUT ноутбук: заголовок слева, два телефона справа; телефон: всё в одну колонку */
+/* цвета без light-dark(), чтобы работало и на iOS ниже 17.5 */
+:root{color-scheme:light;--rose:#6E4038;--rose2:#8E5A4F;--on:#FFF7F4;--blush:#F5E4E0;
+--bg:#FFFCFB;--bg2:#FBF4F2;--card:#FFFFFF;--ink:#2B2321;--muted:#7A6E6B;--line:#EDCFC8;--acc:#8E5A4F;--accf:#F5E4E0;--ok:#3F7A5A;--shadow:rgba(110,64,56,.18)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#191211;--bg2:#221816;--card:#2B201E;--ink:#F6ECE9;--muted:#C2AEA9;--line:#45322E;--acc:#E2B4AA;--accf:#3A2925;--ok:#86C7A2;--shadow:rgba(0,0,0,.45)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#191211;--bg2:#221816;--card:#2B201E;--ink:#F6ECE9;--muted:#C2AEA9;--line:#45322E;--acc:#E2B4AA;--accf:#3A2925;--ok:#86C7A2;--shadow:rgba(0,0,0,.45)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num,.step,.big,.when{font-variant-numeric:lining-nums}
+h1,h2,h3{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;line-height:1.05;letter-spacing:-.01em;margin:0}
+h2{font-size:clamp(32px,4.4vw,46px)}
+h3{font-size:24px}
+p{margin:0}
+a{color:inherit}
+.band{padding-block:clamp(40px,6vw,80px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1160px;margin:0 auto}
+.alt{background:var(--bg2)}
+.lead{font-size:18px;color:var(--muted);max-width:62ch;margin-top:14px}
+.sec-head{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-bottom:28px}
+.num{font-family:'Cormorant Garamond',serif;font-size:24px;line-height:1;color:var(--acc);font-weight:700}
+.muted{color:var(--muted);font-size:15px}
+
+/* hero */
+.hero{background:linear-gradient(140deg,var(--rose),var(--rose2));color:var(--on);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(40px,6vw,72px))}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center}
+.hero h1{font-size:clamp(40px,6vw,66px)}
+.hero h1 em{font-style:italic;color:#EDCFC8}
+.hero .lead{color:rgba(255,247,244,.84)}
+.kicker{color:#EDCFC8;font-weight:700;margin-bottom:14px;letter-spacing:.02em}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 22px;border-radius:14px;font-weight:700;text-decoration:none;min-height:48px}
+.btn-main{background:#FBF4F2;color:#5A322B}
+.btn-ghost{border:1.5px solid rgba(255,247,244,.5);color:var(--on)}
+.phones{position:relative;height:540px}
+.phones img{position:absolute;width:250px;border-radius:36px;border:6px solid #2B2321;box-shadow:0 30px 60px rgba(0,0,0,.35);background:#FFFCFB}
+.phones img:first-child{left:6%;top:20px;z-index:2}
+.phones img:last-child{right:4%;top:64px;transform:rotate(4deg)}
+.addr{margin-top:22px;font-size:14px;color:rgba(255,247,244,.7)}
+
+/* cards */
+.tldr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.tldr .card b{display:block;font-family:'Cormorant Garamond',serif;font-size:25px;line-height:1.15;margin-bottom:8px}
+.tldr .card p{color:var(--muted);font-size:15px}
+.ico{display:inline-flex;width:40px;height:40px;border-radius:50%;background:var(--accf);color:var(--acc);align-items:center;justify-content:center;margin-bottom:14px}
+
+/* gallery */
+.gallery{scroll-padding-inline:2px;display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;overscroll-behavior-x:contain}
+.gallery:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:12px}
+.shot{flex:0 0 220px;scroll-snap-align:start;margin:0}
+.shot img{width:100%;height:auto;aspect-ratio:390/844;object-fit:cover;border-radius:30px;display:block;border:1px solid var(--line);box-shadow:0 14px 34px var(--shadow);background:#FFFCFB}
+.shot figcaption{font-size:14px;margin-top:12px;color:var(--muted)}
+.shot figcaption b{display:block;font-size:15px;color:var(--ink);margin-bottom:2px}
+.shot .step{display:inline-block;font-family:'Cormorant Garamond',serif;font-weight:700;color:var(--acc);font-size:18px;margin-right:6px}
+.gal-nav{display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.gal-nav button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
+.gal-nav button:disabled{opacity:.35;cursor:default}
+.proto-cta{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-top:26px;padding:22px 24px;border-radius:18px;background:linear-gradient(140deg,var(--rose),var(--rose2));color:var(--on)}
+.proto-cta p{opacity:.85;margin-top:4px}
+
+/* benefits */
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:16px}
+.figs .card h3{font-size:24px;line-height:1.15;margin-bottom:8px}
+.figs .card p{font-size:15px;color:var(--muted)}
+.calc{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start;border-top:4px solid var(--acc)}
+.calc label{display:block;font-weight:700;font-size:15px;margin:14px 0 8px;color:var(--ink)}
+.field{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);padding:0 16px;min-height:52px}
+.field:focus-within{border-color:var(--acc)}
+.field input{flex:1;border:0;background:transparent;color:var(--ink);font:600 20px/1 Manrope,system-ui,sans-serif;min-height:50px;outline:none;width:100%}
+.field input::placeholder{color:var(--muted);opacity:.7;font-weight:500;font-size:17px}
+.field span{color:var(--muted);font-weight:700}
+.res{border-radius:14px;background:var(--accf);padding:18px 20px;min-height:100%}
+.res .big{font-family:'Cormorant Garamond',serif;font-size:clamp(34px,4vw,44px);font-weight:700;line-height:1.05;color:var(--acc)}
+.res .rows{margin-top:14px;font-size:14px;display:grid;gap:8px}
+.res .rows span{color:var(--muted)}
+.res .rows div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.res .rows b{white-space:nowrap}
+.res .wait{color:var(--muted);font-size:15px}
+.fine{font-size:13px;color:var(--muted);margin-top:10px}
+
+/* rules */
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px;padding:6px 26px}
+.rule{padding:16px 0 16px 16px;border-bottom:1px solid var(--line);position:relative}
+.rule::before{content:"";position:absolute;left:0;top:21px;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.rule:nth-last-child(-n+2){border-bottom:0}
+.rule b{display:block;margin-bottom:2px}
+.rule p{color:var(--muted);font-size:15px}
+
+/* road */
+.road{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.road .you{grid-column:span 2}
+.road .card{border-top:4px solid var(--acc)}
+.road .when{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:700;line-height:1.1}
+.road .what{color:var(--acc);font-weight:700;margin:4px 0 10px;font-size:15px}
+.road p{font-size:15px}
+.road .card.you{background:var(--accf);border-color:var(--accf)}
+.road ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+.road li+li{margin-top:4px}
+.note{margin-top:18px;padding:16px 20px;border-radius:14px;background:var(--accf);font-size:15px}
+
+/* demo steps */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;counter-reset:s}
+.steps .card{position:relative;padding-top:58px}
+.steps .card::before{counter-increment:s;content:counter(s);position:absolute;top:18px;left:22px;width:30px;height:30px;border-radius:50%;background:var(--acc);color:var(--bg);font:700 15px/30px Manrope,sans-serif;text-align:center}
+.steps b{display:block;margin-bottom:4px}
+.steps p{font-size:15px;color:var(--muted)}
+.pin{display:inline-block;font-weight:800;letter-spacing:.12em;color:var(--ink);background:var(--accf);border-radius:8px;padding:0 6px}
+code{font:inherit;font-weight:700;color:var(--ink);word-break:break-word}
+
+.final{background:linear-gradient(140deg,var(--rose),var(--rose2));color:var(--on)}
+.final h2{max-width:20ch}
+.final .lead{color:rgba(255,247,244,.84)}
+footer{font-size:13px;color:var(--muted);text-align:center}
+
+@media(max-width:900px){.road{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .wrap{grid-template-columns:minmax(0,1fr)}.phones{height:450px;max-width:460px;width:100%;margin:0 auto}.phones img{width:205px;border-radius:30px;border-width:5px}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.tldr,.calc{grid-template-columns:minmax(0,1fr)}.rules{grid-template-columns:minmax(0,1fr);padding:4px 20px}.rule:nth-last-child(2){border-bottom:1px solid var(--line)}}
+@media(max-width:560px){.road{grid-template-columns:minmax(0,1fr)}.road .you{grid-column:auto}.steps{grid-template-columns:minmax(0,1fr)}.btns .btn{flex:1 1 100%}.proto-cta .btn{width:100%}}
+@media(max-width:480px){.phones{height:390px}.phones img{width:178px;border-radius:26px;border-width:4px}.phones img:first-child{left:2%}.phones img:last-child{right:0}.shot{flex-basis:min(68vw,240px)}.card{padding:20px 18px}}
+@media (prefers-reduced-motion:reduce){.gallery{scroll-behavior:auto}}
+</style>
+
+<header class="band hero">
+  <div class="wrap">
+    <div>
+      <p class="kicker">Для Патимат</p>
+      <h1>Онлайн-запись и закулисье салона — <em>в Вашем iPhone</em></h1>
+      <p class="lead">Я подготовила рабочее демо приложения для «Апилуса». Клиентки записываются сами по ссылке или через Telegram-бота. А Вы видите весь салон с телефона: кто к кому записан, какие столы заняты, кто сегодня работает.</p>
+      <div class="btns">
+        <!-- ДЕМО: вставьте настоящую ссылку вместо [ссылка на демо] -->
+        <a class="btn btn-main" href="[ссылка на демо]">Открыть демо →</a>
+        <a class="btn btn-ghost" href="#how">Как это работает</a>
+      </div>
+      <p class="addr">Электроэпиляция Москва Апилус · Земляной вал, 36с2</p>
+    </div>
+    <div class="phones" aria-hidden="true">
+      <img src="img/c1-home.jpg" alt="">
+      <img src="img/a1-diary.jpg" alt="">
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sec-head"><h2>Коротко</h2></div>
+    <div class="tldr">
+      <div class="card"><span class="ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><b>Клиентки записываются сами, круглосуточно</b><p>Выбирают своего мастера, зоны и свободное окно. Ночью, в выходные, пока Вы работаете.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><b>Весь салон у Вас в телефоне</b><p>Ежедневник каждого мастера, табель, замены и уведомления. Управлять можно с iPhone, ноутбук не нужен.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6L12 3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 12l2.5 2.5 4.5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>Правила салона система держит сама</b><p>Столы, аппараты, длительность процедур. Двух клиенток на одно время к одному мастеру не будет.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="how">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">1</span><h2>Как записывается клиентка</h2><p class="lead">Пять коротких шагов. Клиентка видит только то, что действительно можно забронировать.</p></div>
+    <div class="gallery" id="galClient" aria-label="Экраны клиентской записи"></div>
+    <div class="gal-nav"><button type="button" data-dir="-1" data-for="galClient" aria-label="Предыдущий экран">‹</button><button type="button" data-dir="1" data-for="galClient" aria-label="Следующий экран">›</button><span class="muted">листайте экраны</span></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">2</span><h2>Ваше закулисье</h2><p class="lead">Это видите только Вы, вход по PIN-коду. Всё рассчитано на телефон: крупные кнопки, всё под рукой.</p></div>
+    <div class="gallery" id="galAdmin" aria-label="Экраны закулисья салона"></div>
+    <div class="gal-nav"><button type="button" data-dir="-1" data-for="galAdmin" aria-label="Предыдущий экран">‹</button><button type="button" data-dir="1" data-for="galAdmin" aria-label="Следующий экран">›</button><span class="muted">листайте экраны</span></div>
+    <div class="proto-cta">
+      <div><h3>Попробуйте сами</h3><p>Запишитесь как клиентка, а потом найдите эту запись в своём ежедневнике.</p></div>
+      <a class="btn btn-main" href="[ссылка на демо]">Открыть демо →</a>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">3</span><h2>Что это даёт Вам</h2></div>
+    <div class="figs">
+      <div class="card calc">
+        <div>
+          <h3>Не нужен платный администратор записи</h3>
+          <p class="muted" style="margin-top:8px">Запись, напоминания и отмены система берёт на себя. Посчитайте на своих цифрах.</p>
+          <label for="adm">Сколько стоит администратор записи в месяц, ₽</label>
+          <div class="field"><input id="adm" type="text" inputmode="numeric" autocomplete="off" placeholder="Введите сумму"><span aria-hidden="true">₽</span></div>
+          <p class="fine">Встречать клиенток в салоне всё равно кому-то нужно. Здесь только работа с записью.</p>
+        </div>
+        <div class="res" id="res" aria-live="polite">
+          <p class="wait">Введите сумму слева, и здесь появится экономия за год.</p>
+        </div>
+      </div>
+      <div class="card"><h3>Меньше неявок</h3><p>За день до визита клиентке приходит напоминание в Telegram. Если запись отменяет салон, она узнаёт об этом сразу.</p></div>
+      <div class="card"><h3>Столы загружены полностью</h3><p>В ежедневнике видно «Загрузка столов: N%». Если на смене 5 мастеров, а столов 4, система предупредит заранее.</p></div>
+      <div class="card"><h3>Ни одной двойной записи</h3><p>Свободное окно считается сразу по мастеру, столу и аппарату. Споров, кому достался стол, не будет.</p></div>
+      <div class="card"><h3>Мастер на больничном — пара касаний</h3><p>Все её записи собираются на одном экране. Перевести можно каждую отдельно или всех сразу к одному мастеру.</p></div>
+      <div class="card"><h3>Всё в телефоне</h3><p>Ноутбук и тетрадь не нужны. Новые записи и отмены приходят Вам в Telegram.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">4</span><h2>Правила салона, которые система держит сама</h2><p class="lead">Их не нужно помнить и объяснять каждой клиентке.</p></div>
+    <div class="card rules">
+      <div class="rule"><b>Длительность процедуры</b><p>30 минут, 1 час или дольше с шагом 30 минут, по умолчанию 1 час. «Всё тело» — минимум 3 часа.</p></div>
+      <div class="rule"><b>«В 4 руки»</b><p>Вашего мастера выбирает клиентка, второго свободного подбирает система. Один стол, два аппарата.</p></div>
+      <div class="rule"><b>Столы и аппараты</b><p>4 стола. Аппаратов столько, сколько Вы укажете в настройках.</p></div>
+      <div class="rule"><b>Мужская эпиляция</b><p>Только у тех мастеров, кто её делает. У остальных эту зону не выбрать.</p></div>
+      <div class="rule"><b>Рабочие дни</b><p>Клиентка видит только рабочие дни своего мастера по табелю.</p></div>
+      <div class="rule"><b>Последнее слово за Вами</b><p>Вы можете записать клиентку вопреки правилам. Система предупредит, но не запретит.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">5</span><h2>Что нужно для настоящего запуска</h2><p class="lead">Демо сейчас бесплатно стоит на зарубежном сервере, только чтобы Вы могли всё попробовать. Для работы с настоящими клиентками нужно вот что.</p></div>
+    <div class="road">
+      <div class="card"><div class="when">Российский сервер</div><div class="what">≈ 300–600 ₽ в месяц</div><p>По закону о персональных данных (152-ФЗ) данные клиенток должны храниться в России. Подойдёт Selectel, Яндекс Облако, VK Cloud или REG.RU.</p></div>
+      <div class="card"><div class="when">Свой адрес сайта</div><div class="what">≈ 200–1 000 ₽ в год</div><p>Домен, например apilus-zapis.ru. По нему клиентки открывают запись.</p></div>
+      <div class="card"><div class="when">Telegram-бот</div><div class="what">Бесплатно</div><p>Через него клиентки записываются и получают подтверждения и напоминания. Вам приходят новые записи и отмены.</p></div>
+      <div class="card"><div class="when">Документы</div><div class="what">Согласие и Роскомнадзор</div><p>Текст согласия на обработку данных, который клиентка отмечает при записи. И, если потребуется, уведомление в Роскомнадзор о том, что салон обрабатывает персональные данные. Подскажу, как оформить.</p></div>
+      <div class="card you"><div class="when">От Вас</div><div class="what">Данные салона</div><ul><li>Настоящие мастера: имена и кто берёт мужскую эпиляцию</li><li>График работы мастеров</li><li>Зоны и сколько длится каждая процедура</li><li>Цены можно добавить позже</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">6</span><h2>Как посмотреть демо</h2><p class="lead">Пять минут с телефоном в руке.</p></div>
+    <div class="steps">
+      <div class="card"><b>Откройте ссылку на iPhone</b><p><a href="[ссылка на демо]"><code>[ссылка на демо]</code></a></p></div>
+      <div class="card"><b>Запишитесь как клиентка</b><p>Выберите мастера, зоны и время. Имя и телефон можно ввести любые.</p></div>
+      <div class="card"><b>Откройте закулисье</b><p><code>[ссылка на демо]/admin</code>, PIN <span class="pin">1234</span>. Найдите свою запись в ежедневнике.</p></div>
+      <div class="card"><b>Экспериментируйте смело</b><p>Все данные вымышленные. В «Настройках» есть кнопка «Сбросить демо-данные».</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band final">
+  <div class="wrap">
+    <div class="sec-head"><span class="num" style="color:#EDCFC8">Следующий шаг</span><h2>Посмотрите демо и напишите, что поправить</h2><p class="lead">Подстрою под Ваш салон: мастеров, график, зоны и любые мелочи, которые для Вас важны.</p></div>
+    <div class="btns"><a class="btn btn-main" href="[ссылка на демо]">Открыть демо →</a></div>
+  </div>
+</section>
+
+<footer class="band">
+  <p>Демо-версия, данные вымышленные.</p>
+</footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const client=[
+  ['c2-master','Мастер','Клиентка выбирает своего мастера. Значок ♂ — у тех, кто делает мужскую эпиляцию.'],
+  ['c3-zones','Зоны и «в 4 руки»','Мужская эпиляция есть только у мастеров, которые её делают. «В 4 руки» — второго мастера подберёт система.'],
+  ['c4-duration','Длительность','30 минут, 1 час или дольше, по умолчанию 1 час. Для «всего тела» — от 3 часов.'],
+  ['c5-slot','День и время','Только рабочие дни её мастера и только действительно свободные окна.'],
+  ['c6-contacts','Контакты','Имя, телефон и согласие на обработку данных. Перед записью видна сводка.'],
+  ['c7-done','Готово','Подтверждение сразу. Если клиентка записалась через бота, за день до визита ей придёт напоминание в Telegram.'],
+  ['c8-my','Мои записи','По номеру телефона. Здесь же клиентка может отменить запись, и Вы об этом узнаете.']];
+const admin=[
+  ['a1-diary','Ежедневник','Колонка на каждого мастера, свободные окна и загрузка столов за день.'],
+  ['a2-sheet','Карточка записи','Позвонить клиентке, сменить мастера, отменить. Клиентке автоматически придёт уведомление.'],
+  ['a3-force','Запись вручную','Можно записать даже вопреки правилам. Система покажет, что нарушено, и попросит подтвердить.'],
+  ['a5-timesheet','Табель','Смены мастеров на неделю. Неделю можно скопировать на следующую одной кнопкой.'],
+  ['a4-replace','Замена мастера','Мастер заболела: её записи здесь. Перевести каждую отдельно или «перевести всех» сразу.'],
+  ['a6-notif','Уведомления','Новые записи и отмены от клиенток. Те же сообщения приходят Вам в Telegram.'],
+  ['a7-settings','Настройки','Столы, аппараты, часы работы и PIN для входа.']];
+const fill=(id,list)=>{document.getElementById(id).innerHTML=list.map(([f,t,d],i)=>`<figure class="shot"><img src="img/${f}.jpg" alt="Экран: ${esc(t)}" width="390" height="844" loading="lazy" decoding="async"><figcaption><b><span class="step">${i+1}</span>${esc(t)}</b>${esc(d)}</figcaption></figure>`).join('');};
+fill('galClient',client);fill('galAdmin',admin);
+
+document.querySelectorAll('.gallery').forEach(g=>{
+  const btns=document.querySelectorAll(`.gal-nav button[data-for="${g.id}"]`);
+  const step=()=>{const s=g.querySelector('.shot');return s.offsetWidth+parseFloat(getComputedStyle(g).columnGap||18);};
+  const upd=()=>{const max=g.scrollWidth-g.clientWidth-2;btns[0].disabled=g.scrollLeft<=2;btns[1].disabled=g.scrollLeft>=max;};
+  btns.forEach(b=>b.addEventListener('click',()=>{g.scrollBy({left:step()*Number(b.dataset.dir),behavior:'smooth'});}));
+  g.tabIndex=0;
+  g.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();g.scrollBy({left:step()});}if(e.key==='ArrowLeft'){e.preventDefault();g.scrollBy({left:-step()});}});
+  g.addEventListener('scroll',upd,{passive:true});window.addEventListener('resize',upd);upd();
+});
+
+/* калькулятор: сервер 300–600 ₽/мес и домен 200–1 000 ₽/год — как в памятке */
+const inp=document.getElementById('adm'),res=document.getElementById('res');
+const num=n=>Math.round(n).toLocaleString('ru-RU').replace(/\s/g,' ');
+const costMin=300*12+200,costMax=600*12+1000;
+const wait='<p class="wait">Введите сумму слева, и здесь появится экономия за год.</p>';
+const render=()=>{
+  const digits=inp.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,7);
+  const v=digits?Number(digits):0;
+  const shown=digits?num(v).replace(/ /g,' '):'';
+  if(inp.value!==shown)inp.value=shown;
+  if(!v){res.innerHTML=wait;return;}
+  const year=v*12,hi=year-costMin,lo=Math.max(0,year-costMax);
+  if(hi<=0){res.innerHTML=`<p class="wait">При такой сумме экономии почти нет: сервер и домен стоят ${num(costMin)}–${num(costMax)}&nbsp;₽ в год.</p>`;return;}
+  res.innerHTML=`<p class="muted">Экономия за год</p><div class="big">≈&nbsp;${num(lo)}–${num(hi)}&nbsp;₽</div>
+  <div class="rows"><div><span>Администратор, 12 месяцев</span><b>${num(year)}&nbsp;₽</b></div><div><span>Сервер и домен за год</span><b>−${num(costMin)}–${num(costMax)}&nbsp;₽</b></div></div>`;
+};
+inp.addEventListener('input',render);
+}
+</script>
