@@ -102,8 +102,24 @@ function setClause(patch: object, cols: Record<string, string>, firstParam: numb
   return { sets, params };
 }
 
+/** Rows per multi-row INSERT: keeps the bind-parameter count far below Postgres' 65535 limit. */
+const INSERT_CHUNK = 500;
+
+/** "($1, $2), ($3, $4)"-style VALUES list for `rows` rows of `width` params; `casts` maps column index to a cast. */
+function valuesList(rows: number, width: number, casts: Record<number, string> = {}): string {
+  return Array.from(
+    { length: rows },
+    (_, r) => `(${Array.from({ length: width }, (_, c) => `$${r * width + c + 1}${casts[c] ?? ''}`).join(', ')})`,
+  ).join(', ');
+}
+
 export class Repo {
   constructor(private db: Db) {}
+
+  /** Runs `fn` in one transaction with a repo bound to it. */
+  tx<T>(fn: (repo: Repo) => Promise<T>): Promise<T> {
+    return this.db.tx((t) => fn(new Repo(t)));
+  }
 
   // masters
   async listMasters(): Promise<Master[]> {
@@ -143,6 +159,17 @@ export class Repo {
        ON CONFLICT (master_id, date) DO UPDATE SET start_min = EXCLUDED.start_min, end_min = EXCLUDED.end_min`,
       [s.masterId, s.date, s.startMin, s.endMin],
     );
+  }
+
+  /** Inserts many new shifts with multi-row INSERTs (no upsert: the rows must not exist yet). */
+  async insertShifts(shifts: Shift[]): Promise<void> {
+    for (let i = 0; i < shifts.length; i += INSERT_CHUNK) {
+      const chunk = shifts.slice(i, i + INSERT_CHUNK);
+      await this.db.query(
+        `INSERT INTO shifts (master_id, date, start_min, end_min) VALUES ${valuesList(chunk.length, 4)}`,
+        chunk.flatMap((s) => [s.masterId, s.date, s.startMin, s.endMin]),
+      );
+    }
   }
 
   async deleteShift(masterId: number, date: string): Promise<void> {
@@ -195,6 +222,26 @@ export class Repo {
       ],
     );
     return toBooking(rows[0]);
+  }
+
+  /** Inserts many bookings with multi-row INSERTs; returns them in the given order. */
+  async insertBookings(list: Omit<Booking, 'id' | 'createdAt'>[]): Promise<Booking[]> {
+    const out: Booking[] = [];
+    for (let i = 0; i < list.length; i += INSERT_CHUNK) {
+      const chunk = list.slice(i, i + INSERT_CHUNK);
+      const rows = await this.db.query<Row>(
+        `INSERT INTO bookings (master_id, second_master_id, date, start_min, duration_min, zones, client_name,
+           client_phone, telegram_id, source, status, forced, admin_comment)
+         VALUES ${valuesList(chunk.length, 13, { 5: '::jsonb' })} RETURNING *`,
+        chunk.flatMap((b) => [
+          b.masterId, b.secondMasterId, b.date, b.startMin, b.durationMin, JSON.stringify(b.zones), b.clientName,
+          b.clientPhone, b.telegramId, b.source, b.status, b.forced, b.adminComment,
+        ]),
+      );
+      // ids come from the sequence in VALUES order, so sorting by id restores the input order
+      out.push(...rows.map(toBooking).sort((a, b) => a.id - b.id));
+    }
+    return out;
   }
 
   async updateBooking(id: number, patch: Partial<Booking>): Promise<Booking> {

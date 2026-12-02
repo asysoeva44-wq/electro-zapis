@@ -46,7 +46,15 @@ function pick<T>(rnd: () => number, xs: T[]): T {
   return xs[Math.floor(rnd() * xs.length)];
 }
 
-export async function seedDemo(repo: Repo, today: string): Promise<void> {
+/**
+ * Fills an empty database with demo data tied to `today`. Everything is planned in memory and
+ * written in one transaction with multi-row INSERTs, so a remote database costs ~15 round trips.
+ */
+export function seedDemo(repo: Repo, today: string): Promise<void> {
+  return repo.tx((t) => seedInTx(t, today));
+}
+
+async function seedInTx(repo: Repo, today: string): Promise<void> {
   const rnd = mulberry32(20261201);
   await repo.updateSettings({ tables: 4, devices: 4, openMin: 9 * H, closeMin: 21 * H, adminPin: '1234' });
 
@@ -66,7 +74,7 @@ export async function seedDemo(repo: Repo, today: string): Promise<void> {
         if (t) allShifts.push({ masterId: masters[i].id, date, startMin: t[0], endMin: t[1] });
       });
     }
-  for (const s of allShifts) await repo.upsertShift(s);
+  await repo.insertShifts(allShifts);
 
   const byDate = new Map<string, Booking[]>();
   const ctxOf = (date: string): DayContext => ({
@@ -86,18 +94,21 @@ export async function seedDemo(repo: Repo, today: string): Promise<void> {
       }
     }
   };
-  const created: { b: Booking; master: Master }[] = [];
-  const place = async (
+  // planned bookings get temporary ids (their index + 1) until they are inserted at the end
+  const planned: Booking[] = [];
+  const place = (
     date: string,
     masterId: number,
     startMin: number,
     durationMin: number,
     zones: ZoneId[],
     opts: { fourHands?: boolean; male?: boolean; status?: Booking['status'] } = {},
-  ): Promise<boolean> => {
+  ): boolean => {
     const r = checkSlot(ctxOf(date), { masterId, startMin, durationMin, fourHands: opts.fourHands ?? false });
     if (!r.ok) return false;
-    const b = await repo.insertBooking({
+    const b: Booking = {
+      id: planned.length + 1,
+      createdAt: '',
       masterId,
       secondMasterId: r.secondMasterId,
       date,
@@ -111,15 +122,15 @@ export async function seedDemo(repo: Repo, today: string): Promise<void> {
       status: opts.status ?? 'active',
       forced: false,
       adminComment: null,
-    });
+    };
     byDate.set(date, [...(byDate.get(date) ?? []), b]);
-    created.push({ b, master: masters.find((m) => m.id === masterId)! });
+    planned.push(b);
     return true;
   };
   const earliest = (date: string) => (date === today ? 12 * H : settings.openMin);
 
   // one booking cancelled by the salon (placed first: cancelled bookings never occupy anything)
-  await place(addDays(today, 5), masters[0].id, 15 * H, 60, ['armpits', 'bikini'], { status: 'cancelled_salon' });
+  place(addDays(today, 5), masters[0].id, 15 * H, 60, ['armpits', 'bikini'], { status: 'cancelled_salon' });
 
   // two four-hands bookings
   for (const offset of [2, 9]) {
@@ -127,14 +138,14 @@ export async function seedDemo(repo: Repo, today: string): Promise<void> {
     let done = false;
     for (let start = 12 * H; start <= 15 * H && !done; start += 30)
       for (const m of masters)
-        if (await place(date, m.id, start, 120, ['legs_upper', 'legs_lower', 'arms'], { fourHands: true })) {
+        if (place(date, m.id, start, 120, ['legs_upper', 'legs_lower', 'arms'], { fourHands: true })) {
           done = true;
           break;
         }
   }
   // one full-body booking
   for (let start = 10 * H; start <= 14 * H; start += 30)
-    if (await place(addDays(today, 4), masters[0].id, start, 180, ['full_body'])) break;
+    if (place(addDays(today, 4), masters[0].id, start, 180, ['full_body'])) break;
 
   // random fill to a target table load per day
   for (let offset = 0; offset < 14; offset++) {
@@ -154,9 +165,12 @@ export async function seedDemo(repo: Repo, today: string): Promise<void> {
       const zones = male ? pick(rnd, MALE_ZONES) : pick(rnd, ZONE_SETS[dur]);
       const slots = Math.floor((settings.closeMin - dur - earliest(date)) / 30) + 1;
       const start = earliest(date) + Math.floor(rnd() * slots) * 30;
-      await place(date, m.id, start, dur, zones, { male });
+      place(date, m.id, start, dur, zones, { male });
     }
   }
+
+  const saved = await repo.insertBookings(planned.map(({ id: _id, createdAt: _createdAt, ...b }) => b));
+  const created = saved.map((b) => ({ b, master: masters.find((m) => m.id === b.masterId)! }));
 
   // salon notifications about a few client bookings
   const recent = created.filter((c) => c.b.status === 'active' && c.b.source === 'client').slice(0, 4);

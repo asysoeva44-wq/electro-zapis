@@ -75,6 +75,26 @@ describe('Repo', () => {
     expect(await repo.bookingsBetween('2026-12-01', '2026-12-04')).toEqual([]);
   });
 
+  it('bulk inserts shifts and bookings (in order, zones as jsonb); repo.tx rolls back', async () => {
+    await repo.insertShifts([
+      { masterId: 1, date: '2026-12-05', startMin: 540, endMin: 1260 },
+      { masterId: 2, date: '2026-12-05', startMin: 600, endMin: 900 },
+    ]);
+    expect(await repo.shiftsBetween('2026-12-05', '2026-12-05')).toHaveLength(2);
+    const list = Array.from({ length: 1201 }, (_, i) => newBooking({ startMin: i, clientName: `К${i}` }));
+    const saved = await repo.insertBookings(list);
+    expect(saved.map((b) => b.clientName)).toEqual(list.map((b) => b.clientName));
+    expect(saved[3]).toMatchObject({ ...list[3], id: saved[0].id + 3 });
+    expect(await repo.bookingById(saved[1200].id)).toMatchObject({ zones: ['face', 'armpits'], startMin: 1200 });
+    await expect(
+      repo.tx(async (t) => {
+        await t.insertBookings([newBooking()]);
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
+    expect(await repo.bookingsOn('2026-12-05')).toHaveLength(1201);
+  });
+
   it('updates bookings', async () => {
     const b = await repo.insertBooking(newBooking());
     const u = await repo.updateBooking(b.id, { status: 'cancelled_salon', zones: ['legs_upper'], adminComment: 'x', secondMasterId: 2 });
