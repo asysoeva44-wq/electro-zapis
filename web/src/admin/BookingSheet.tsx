@@ -38,7 +38,9 @@ export function BookingSheet({ booking, alert, masters, onClose, onChanged }: Pr
       : mode === 'primary'
         ? 'Сменить мастера'
         : mode === 'second'
-          ? 'Сменить второго мастера'
+          ? booking?.secondMasterId == null
+            ? 'Назначить второго мастера'
+            : 'Сменить второго мастера'
           : 'Запись';
   return (
     <Sheet open={booking !== null} onClose={onClose} title={title}>
@@ -135,11 +137,10 @@ function Details({
           <Button full variant="secondary" onClick={() => onMode('primary')}>
             Сменить мастера
           </Button>
-          {fourHands && (
-            <Button full variant="secondary" onClick={() => onMode('second')}>
-              Сменить второго мастера
-            </Button>
-          )}
+          {/* also for a forced four-hands booking saved while no second master was free */}
+          <Button full variant="secondary" onClick={() => onMode('second')}>
+            {fourHands ? 'Сменить второго мастера' : 'Назначить второго мастера'}
+          </Button>
           <Button full variant="danger" onClick={() => onMode('cancel')}>
             Отменить запись
           </Button>

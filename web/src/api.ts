@@ -121,7 +121,10 @@ export interface AdminDay {
   bookings: Booking[];
   /** Integer percent of table-minutes used; may exceed 100. */
   load: number;
+  /** Bookings on this day that need a replacement and have not started yet (red blocks). */
   replacementIds: number[];
+  /** All upcoming bookings needing a replacement, the same list as the Replacements screen. */
+  replacementCount: number;
   warnings: WarningItem[];
   unread: number;
 }

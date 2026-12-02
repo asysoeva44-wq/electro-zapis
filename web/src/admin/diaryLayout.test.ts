@@ -32,6 +32,7 @@ const day = (p: Partial<AdminDay>): AdminDay => ({
   bookings: [],
   load: 0,
   replacementIds: [],
+  replacementCount: 0,
   warnings: [],
   unread: 0,
   ...p,

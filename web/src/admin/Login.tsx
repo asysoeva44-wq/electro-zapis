@@ -92,7 +92,7 @@ export function Login({ onSuccess }: { onSuccess: (pin: string) => void }) {
         )}
       </div>
 
-      <p className="mt-8 rounded-full bg-pink-100 px-4 py-1.5 text-xs text-pink-700">Демо-PIN: 1234</p>
+      <p className="mt-8 rounded-full bg-pink-100 px-4 py-1.5 text-xs text-pink-700">Демо-PIN: 1234 (если не меняли)</p>
     </div>
   );
 }

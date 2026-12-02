@@ -41,12 +41,13 @@ export function BookingSummary({ data }: { data: SummaryData }) {
 
 interface Props {
   summary: SummaryData;
-  inTelegram: boolean;
+  /** The booking was made with a Telegram id, so the bot has sent the confirmation. */
+  confirmationSent: boolean;
   onMyBookings: () => void;
   onHome: () => void;
 }
 
-export function Done({ summary, inTelegram, onMyBookings, onHome }: Props) {
+export function Done({ summary, confirmationSent, onMyBookings, onHome }: Props) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col items-center gap-3 pt-4 text-center">
@@ -58,7 +59,7 @@ export function Done({ summary, inTelegram, onMyBookings, onHome }: Props) {
         </span>
         <h1 className="text-2xl font-semibold">Вы записаны</h1>
         <p className="text-sm text-muted">Ждём вас по адресу Земляной вал, 36с2</p>
-        {inTelegram && <p className="text-sm text-pink-700">Подтверждение пришло в чат с ботом</p>}
+        {confirmationSent && <p className="text-sm text-pink-700">Подтверждение пришло в чат с ботом</p>}
       </div>
       <BookingSummary data={summary} />
       <div className="flex flex-col gap-3">

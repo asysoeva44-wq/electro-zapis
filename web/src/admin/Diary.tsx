@@ -140,7 +140,8 @@ function DayView({ day, openMin, closeMin, only, onOnly, onOpen, onReplacements 
 
   const { columns } = useMemo(() => diaryLayout(day, from, to), [day, from, to]);
   const visible = only === 'all' ? columns : columns.filter((c) => c.master.id === only);
-  const replacements = day.replacementIds.length;
+  // global count, same as the Replacements screen; the red blocks below stay per day
+  const replacements = day.replacementCount;
   const height = (to - from) * PX_PER_MIN;
   const hours: number[] = [];
   for (let m = from; m <= to; m += 60) hours.push(m);

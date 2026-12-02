@@ -24,9 +24,12 @@ export function Replacements() {
   const [bulkTo, setBulkTo] = useState<number | null>(null);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
   const [details, setDetails] = useState<Booking | null>(null);
+  /** The last load failed (the toast already said why). */
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    setFailed(false);
     Promise.all([api.admin.replacements(), api.admin.masters()])
       .then(async ([list, ms]) => {
         const dates = [...new Set(list.map((i) => i.booking.date))];
@@ -36,7 +39,13 @@ export function Replacements() {
         setItems(list);
         setMasters(ms);
       })
-      .catch((e) => !cancelled && onError(e));
+      .catch((e) => {
+        if (cancelled) return;
+        onError(e);
+        // a failed first load shows an error with a retry instead of «Загружаем…» forever;
+        // a failed refetch keeps the list already on screen
+        setFailed(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -80,6 +89,16 @@ export function Replacements() {
       );
       return `Переведено: ${r.moved.length}, не удалось: ${r.skipped.length}`;
     });
+
+  if (items === null && failed)
+    return (
+      <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl bg-pink-50 px-4 py-8 text-center">
+        <p className="text-base font-medium">Не удалось загрузить список замен</p>
+        <Button variant="secondary" onClick={refresh}>
+          Попробовать снова
+        </Button>
+      </div>
+    );
 
   if (items === null) return <p className="py-10 text-center text-muted">Загружаем…</p>;
 

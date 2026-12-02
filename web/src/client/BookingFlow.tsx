@@ -8,7 +8,7 @@ import { Button } from '../ui/Button';
 import { DemoBanner } from '../ui/DemoBanner';
 import { useToast } from '../ui/Toast';
 import { initialDraft, reduce } from './bookingState';
-import { BackArrow, BottomBar, inTelegram, Page } from './layout';
+import { BackArrow, BottomBar, Page } from './layout';
 import { formatPhoneInput, loadLastPhone, saveLastPhone } from './phone';
 import { contactsValid, ContactsStep } from './steps/ContactsStep';
 import { BookingSummary, Done, type SummaryData } from './steps/Done';
@@ -42,6 +42,7 @@ export function BookingFlow() {
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState<SummaryData | null>(null);
+  const [confirmationSent, setConfirmationSent] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -142,7 +143,7 @@ export function BookingFlow() {
         <div className="pt-4">
           <Done
             summary={done}
-            inTelegram={inTelegram()}
+            confirmationSent={confirmationSent}
             onMyBookings={() => navigate('/my')}
             onHome={goHome}
           />
@@ -178,6 +179,7 @@ export function BookingFlow() {
         tgInitData: tgInitData() ?? undefined,
       });
       saveLastPhone(b.clientPhone);
+      setConfirmationSent(b.telegramId !== null);
       setDone({
         date: b.date,
         startMin: b.startMin,
