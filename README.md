@@ -1,4 +1,4 @@
-# Апилус — онлайн-запись (демо)
+# Студия электроэпиляции — онлайн-запись (демо)
 
 Booking demo for an electro-epilation salon: client booking flow at `/` (web or Telegram Mini App) and a mobile-first admin at `/admin` (demo PIN `1234`). All demo data is fictional.
 

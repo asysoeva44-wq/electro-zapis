@@ -25,7 +25,7 @@ export function publicRouter(deps: AppDeps): Router {
   r.get('/info', async (_req, res) => {
     const masters = (await repo.listMasters()).filter((m) => m.active);
     res.json({
-      salon: { name: 'Электроэпиляция Москва Апилус', address: 'Земляной вал, 36с2, Москва' },
+      salon: { name: 'Студия электроэпиляции', address: 'Земляной вал, 36с2, Москва' },
       masters,
       zones: ZONES,
       durations: DURATIONS,

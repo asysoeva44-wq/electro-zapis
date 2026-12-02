@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: apilus-booking
+    name: electro-zapis
     runtime: node
     region: frankfurt
     plan: free

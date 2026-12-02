@@ -7,11 +7,11 @@ describe('loadConfig publicUrl', () => {
   });
 
   it('falls back to RENDER_EXTERNAL_URL when PUBLIC_URL is unset', () => {
-    expect(loadConfig({ RENDER_EXTERNAL_URL: 'https://apilus.onrender.com' }).publicUrl).toBe('https://apilus.onrender.com');
+    expect(loadConfig({ RENDER_EXTERNAL_URL: 'https://electro-zapis.onrender.com' }).publicUrl).toBe('https://electro-zapis.onrender.com');
   });
 
   it('prefers PUBLIC_URL over RENDER_EXTERNAL_URL', () => {
-    const cfg = loadConfig({ PUBLIC_URL: 'https://zapis.example.ru/', RENDER_EXTERNAL_URL: 'https://apilus.onrender.com' });
+    const cfg = loadConfig({ PUBLIC_URL: 'https://zapis.example.ru/', RENDER_EXTERNAL_URL: 'https://electro-zapis.onrender.com' });
     expect(cfg.publicUrl).toBe('https://zapis.example.ru/');
   });
 

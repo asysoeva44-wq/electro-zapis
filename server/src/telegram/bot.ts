@@ -6,7 +6,7 @@ import type { TelegramSender } from '../services/notify';
 import { PinGate } from './pinGate';
 
 export const GREETING =
-  'Здравствуйте! Это онлайн-запись в салон электроэпиляции «Апилус». Нажмите кнопку, чтобы выбрать мастера и время.';
+  'Здравствуйте! Это онлайн-запись в студию электроэпиляции. Нажмите кнопку, чтобы выбрать мастера и время.';
 export const NO_LINK_NOTE = 'Ссылка на запись появится после публикации приложения';
 
 export interface BotDeps {
