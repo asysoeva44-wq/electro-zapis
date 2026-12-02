@@ -121,6 +121,7 @@ a{color:inherit}
 /* demo steps */
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;counter-reset:s}
 .steps .card{position:relative;padding-top:58px}
+.demolink{display:inline-flex;align-items:center;min-height:44px;padding-block:8px;font-weight:700;color:var(--acc)}
 .steps .card::before{counter-increment:s;content:counter(s);position:absolute;top:18px;left:22px;width:30px;height:30px;border-radius:50%;background:var(--acc);color:var(--bg);font:700 15px/30px Manrope,sans-serif;text-align:center}
 .steps b{display:block;margin-bottom:4px}
 .steps p{font-size:15px;color:var(--muted)}
@@ -150,7 +151,7 @@ footer{font-size:13px;color:var(--muted);text-align:center}
         <a class="btn btn-main" href="[ссылка на демо]">Открыть демо →</a>
         <a class="btn btn-ghost" href="#how">Как это работает</a>
       </div>
-      <p class="addr">Для Вашей студии электроэпиляции</p>
+      
     </div>
     <div class="phones" aria-hidden="true">
       <img src="img/c1-home.jpg" alt="">
@@ -203,7 +204,7 @@ footer{font-size:13px;color:var(--muted);text-align:center}
           <p class="fine">Встречать клиенток в студии всё равно кому-то нужно. Здесь только работа с записью.</p>
         </div>
         <div class="res" id="res" aria-live="polite">
-          <p class="wait">Введите сумму слева, и здесь появится экономия за год.</p>
+          <p class="wait">Впишите сумму, и здесь появится экономия за год.</p>
         </div>
       </div>
       <div class="card"><h3>Меньше неявок</h3><p>За день до визита клиентке приходит напоминание в Telegram. Если запись отменяет студия, она узнаёт об этом сразу.</p></div>
@@ -234,7 +235,7 @@ footer{font-size:13px;color:var(--muted);text-align:center}
     <div class="sec-head"><span class="num">5</span><h2>Что нужно для настоящего запуска</h2><p class="lead">Демо сейчас бесплатно стоит на зарубежном сервере, только чтобы Вы могли всё попробовать. Для работы с настоящими клиентками нужно вот что.</p></div>
     <div class="road">
       <div class="card"><div class="when">Российский сервер</div><div class="what">≈ 300–600 ₽ в месяц</div><p>По закону о персональных данных (152-ФЗ) данные клиенток должны храниться в России. Подойдёт Selectel, Яндекс Облако, VK Cloud или REG.RU.</p></div>
-      <div class="card"><div class="when">Свой адрес сайта</div><div class="what">≈ 200–1 000 ₽ в год</div><p>Домен, например apilus-zapis.ru. По нему клиентки открывают запись.</p></div>
+      <div class="card"><div class="when">Свой адрес сайта</div><div class="what">≈ 200–1 000 ₽ в год</div><p>Домен, например moya-studiya.ru. По нему клиентки открывают запись.</p></div>
       <div class="card"><div class="when">Telegram-бот</div><div class="what">Бесплатно</div><p>Через него клиентки записываются и получают подтверждения и напоминания. Вам приходят новые записи и отмены.</p></div>
       <div class="card"><div class="when">Документы</div><div class="what">Согласие и Роскомнадзор</div><p>Текст согласия на обработку данных, который клиентка отмечает при записи. И, если потребуется, уведомление в Роскомнадзор о том, что студия обрабатывает персональные данные. Подскажу, как оформить.</p></div>
       <div class="card you"><div class="when">От Вас</div><div class="what">Данные студии</div><ul><li>Настоящие мастера: имена и кто берёт мужскую эпиляцию</li><li>График работы мастеров</li><li>Зоны и сколько длится каждая процедура</li><li>Цены можно добавить позже</li></ul></div>
@@ -246,7 +247,7 @@ footer{font-size:13px;color:var(--muted);text-align:center}
   <div class="wrap">
     <div class="sec-head"><span class="num">6</span><h2>Как посмотреть демо</h2><p class="lead">Пять минут с телефоном в руке.</p></div>
     <div class="steps">
-      <div class="card"><b>Откройте ссылку на iPhone</b><p><a href="[ссылка на демо]"><code>[ссылка на демо]</code></a></p></div>
+      <div class="card"><b>Откройте ссылку на iPhone</b><p><a class="demolink" href="[ссылка на демо]"><code>[ссылка на демо]</code></a></p></div>
       <div class="card"><b>Запишитесь как клиентка</b><p>Выберите мастера, зоны и время. Имя и телефон можно ввести любые.</p></div>
       <div class="card"><b>Откройте закулисье</b><p><code>[ссылка на демо]/admin</code>, PIN <span class="pin">1234</span>. Найдите свою запись в ежедневнике.</p></div>
       <div class="card"><b>Экспериментируйте смело</b><p>Все данные вымышленные. В «Настройках» есть кнопка «Сбросить демо-данные».</p></div>
@@ -301,7 +302,7 @@ document.querySelectorAll('.gallery').forEach(g=>{
 const inp=document.getElementById('adm'),res=document.getElementById('res');
 const num=n=>Math.round(n).toLocaleString('ru-RU').replace(/\s/g,' ');
 const costMin=300*12+200,costMax=600*12+1000;
-const wait='<p class="wait">Введите сумму слева, и здесь появится экономия за год.</p>';
+const wait='<p class="wait">Впишите сумму, и здесь появится экономия за год.</p>';
 const render=()=>{
   const digits=inp.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,7);
   const v=digits?Number(digits):0;
