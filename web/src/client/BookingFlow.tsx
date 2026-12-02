@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { normalizePhone } from '../../../shared/time';
 import { durationOptions, validateZones } from '../../../shared/zones';
@@ -9,6 +9,7 @@ import { DemoBanner } from '../ui/DemoBanner';
 import { useToast } from '../ui/Toast';
 import { initialDraft, reduce } from './bookingState';
 import { BackArrow, BottomBar, Page } from './layout';
+import { findNearestFree, laterWorkingDays } from './nearestFree';
 import { formatPhoneInput, loadLastPhone, saveLastPhone } from './phone';
 import { contactsValid, ContactsStep } from './steps/ContactsStep';
 import { BookingSummary, Done, type SummaryData } from './steps/Done';
@@ -86,13 +87,22 @@ export function BookingFlow() {
 
   const slotsKey = `${masterId}|${date}|${durationMin}|${fourHands}|${slotsAttempt}`;
   const slots = slotsResult?.key === slotsKey ? slotsResult.slots : null;
+  /** Slots already fetched, by the same key; shown at once and refreshed when a day is opened. */
+  const slotsCache = useRef(new Map<string, number[]>());
+  /** Nearest later day with slots for the empty chosen day, tagged with the chosen day's key. */
+  const [nearest, setNearest] = useState<{ key: string; date: string | null } | null>(null);
 
   useEffect(() => {
     if (!onSlotStep || masterId === undefined || !date) return;
     let cancelled = false;
+    const cached = slotsCache.current.get(slotsKey);
+    if (cached) setSlotsResult({ key: slotsKey, slots: cached });
     api.public
       .slots({ masterId, date, durationMin, fourHands })
-      .then((r) => !cancelled && setSlotsResult({ key: slotsKey, slots: r.slots }))
+      .then((r) => {
+        slotsCache.current.set(slotsKey, r.slots);
+        if (!cancelled) setSlotsResult({ key: slotsKey, slots: r.slots });
+      })
       .catch((e) => {
         if (cancelled) return;
         toast(errorText(e));
@@ -102,6 +112,30 @@ export function BookingFlow() {
       cancelled = true;
     };
   }, [onSlotStep, masterId, date, durationMin, fourHands, slotsKey, toast]);
+
+  // an empty day: look for the nearest later working day with slots, one day at a time
+  const emptyDay = slots !== null && slots.length === 0;
+  const laterDays = useMemo(() => (days && date ? laterWorkingDays(days, date) : []), [days, date]);
+  useEffect(() => {
+    if (!onSlotStep || !emptyDay || masterId === undefined) return;
+    let cancelled = false;
+    const slotsFor = async (d: string) => {
+      const key = `${masterId}|${d}|${durationMin}|${fourHands}|${slotsAttempt}`;
+      const hit = slotsCache.current.get(key);
+      if (hit) return hit;
+      const r = await api.public.slots({ masterId, date: d, durationMin, fourHands });
+      slotsCache.current.set(key, r.slots);
+      return r.slots;
+    };
+    findNearestFree(laterDays, slotsFor, () => cancelled)
+      .catch(() => null)
+      .then((found) => !cancelled && setNearest({ key: slotsKey, date: found }));
+    return () => {
+      cancelled = true;
+    };
+  }, [onSlotStep, emptyDay, masterId, durationMin, fourHands, slotsAttempt, laterDays, slotsKey]);
+  const nearestDate = nearest?.key === slotsKey ? nearest.date : null;
+  const nearestSearching = emptyDay && nearest?.key !== slotsKey;
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -257,6 +291,13 @@ export function BookingFlow() {
           startMin={draft.startMin}
           onDate={(d) => dispatch({ type: 'date', date: d })}
           onSlot={(s) => dispatch({ type: 'slot', startMin: s })}
+          nearestDate={nearestDate}
+          nearestSearching={nearestSearching}
+          onNearest={(d) => dispatch({ type: 'date', date: d })}
+          onWithoutFourHands={fourHands ? () => dispatch({ type: 'fourHands', value: false }) : undefined}
+          onShorterDuration={
+            durationMin > 60 && durationOptions(draft.zones).some((d) => d < durationMin) ? () => setStep(3) : undefined
+          }
         />
       )}
       {step === 5 && master && date && draft.startMin !== undefined && (

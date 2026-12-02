@@ -1,4 +1,5 @@
-import { formatTime } from '../../../../shared/time';
+import { formatDate, formatTime } from '../../../../shared/time';
+import { Button } from '../../ui/Button';
 import { DayStrip } from '../../ui/DayStrip';
 
 export interface DayOption {
@@ -20,9 +21,18 @@ interface Props {
    * Without it only free slots are shown (client mode).
    */
   allTimes?: number[];
+  /** Empty-day help (client mode). The nearest later day with slots; null when there is none. */
+  nearestDate?: string | null;
+  /** The nearest free day is still being looked up. */
+  nearestSearching?: boolean;
+  onNearest?: (date: string) => void;
+  /** Given only when four hands is on: offers turning it off. */
+  onWithoutFourHands?: () => void;
+  /** Given only when a shorter duration is possible: offers going back to pick one. */
+  onShorterDuration?: () => void;
 }
 
-export function SlotStep({ days, date, slots, startMin, onDate, onSlot, allTimes }: Props) {
+export function SlotStep({ days, date, slots, startMin, onDate, onSlot, allTimes, ...help }: Props) {
   if (days === null) return <p className="py-8 text-center text-muted">Загружаем расписание…</p>;
   if (!allTimes && !days.some((d) => d.working))
     return <p className="py-8 text-center text-muted">У мастера нет рабочих дней в ближайшие две недели</p>;
@@ -38,7 +48,7 @@ export function SlotStep({ days, date, slots, startMin, onDate, onSlot, allTimes
       ) : allTimes ? (
         <AllTimes times={allTimes} free={slots} startMin={startMin} onSlot={onSlot} />
       ) : slots.length === 0 ? (
-        <p className="rounded-2xl bg-pink-50 px-4 py-6 text-center text-muted">На этот день свободных окон нет</p>
+        <EmptyDay {...help} />
       ) : (
         <div className="grid grid-cols-4 gap-2">
           {slots.map((s) => {
@@ -57,6 +67,44 @@ export function SlotStep({ days, date, slots, startMin, onDate, onSlot, allTimes
               </button>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const LINK = 'min-h-[44px] px-2 text-base font-medium text-pink-700 underline underline-offset-4 active:text-pink-500';
+
+function EmptyDay({
+  nearestDate,
+  nearestSearching,
+  onNearest,
+  onWithoutFourHands,
+  onShorterDuration,
+}: Omit<Props, 'days' | 'date' | 'slots' | 'startMin' | 'onDate' | 'onSlot' | 'allTimes'>) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl bg-pink-50 px-4 py-6 text-center">
+      <p className="text-muted">На этот день свободных окон нет</p>
+      {onNearest &&
+        (nearestSearching ? (
+          <p className="text-sm text-muted">Ищем ближайший свободный день…</p>
+        ) : nearestDate ? (
+          <Button variant="secondary" onClick={() => onNearest(nearestDate)}>
+            Ближайшее свободное: {formatDate(nearestDate)}
+          </Button>
+        ) : null)}
+      {(onWithoutFourHands || onShorterDuration) && (
+        <div className="flex flex-col items-center">
+          {onWithoutFourHands && (
+            <button type="button" className={LINK} onClick={onWithoutFourHands}>
+              Попробуйте без «4 рук» — так окон больше
+            </button>
+          )}
+          {onShorterDuration && (
+            <button type="button" className={LINK} onClick={onShorterDuration}>
+              {onWithoutFourHands ? 'или выберите меньшую длительность' : 'Выберите меньшую длительность — так окон больше'}
+            </button>
+          )}
         </div>
       )}
     </div>

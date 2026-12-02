@@ -39,8 +39,17 @@ const ZONE_SETS: Record<number, ZoneId[][]> = {
   60: [['armpits', 'bikini'], ['face', 'armpits'], ['legs_lower'], ['arms', 'armpits']],
   90: [['legs_lower', 'armpits'], ['bikini', 'legs_upper'], ['arms', 'legs_lower']],
   120: [['legs_upper', 'legs_lower'], ['legs_lower', 'bikini', 'armpits'], ['arms', 'legs_lower', 'armpits']],
+  180: [['full_body'], ['legs_upper', 'legs_lower', 'bikini', 'armpits'], ['legs_upper', 'legs_lower', 'arms']],
 };
 const MALE_ZONES: ZoneId[][] = [['male'], ['male', 'face']];
+/** Weighted duration mix of the random fill. */
+const DURATIONS = [30, 30, 60, 60, 60, 90, 90, 90, 120, 120, 180];
+/** Demo-load shape: share of each shift a master may be booked for, and the day table load range. */
+const MASTER_CAP = 0.6;
+const LOAD_MIN = 30;
+const LOAD_SPAN = 14;
+/** Duration a viewer must always be able to book (alone, and in four hands on most days). */
+const LONG = 120;
 
 function pick<T>(rnd: () => number, xs: T[]): T {
   return xs[Math.floor(rnd() * xs.length)];
@@ -76,14 +85,33 @@ async function seedInTx(repo: Repo, today: string): Promise<void> {
     }
   await repo.insertShifts(allShifts);
 
+  const shiftsByDate = new Map<string, Shift[]>();
+  for (const s of allShifts) shiftsByDate.set(s.date, [...(shiftsByDate.get(s.date) ?? []), s]);
   const byDate = new Map<string, Booking[]>();
   const ctxOf = (date: string): DayContext => ({
     date,
     masters,
-    shifts: allShifts.filter((s) => s.date === date),
+    shifts: shiftsByDate.get(date) ?? [],
     bookings: byDate.get(date) ?? [],
     settings,
   });
+  /** Is there any start for this request on the day? (freeSlots with an early exit) */
+  const hasSlot = (ctx: DayContext, masterId: number, durationMin: number, fourHands: boolean): boolean => {
+    for (let start = settings.openMin; start + durationMin <= settings.closeMin; start += 30)
+      if (checkSlot(ctx, { masterId, startMin: start, durationMin, fourHands }).ok) return true;
+    return false;
+  };
+  /**
+   * The demo promise: every working master keeps a free LONG window, and the masters in
+   * `fourHandsOk` keep a LONG four-hands window (a free second master and two devices).
+   */
+  const bookable = (date: string, fourHandsOk: Set<number>): boolean => {
+    const ctx = ctxOf(date);
+    return ctx.shifts.every(
+      (s) => hasSlot(ctx, s.masterId, LONG, false) && (!fourHandsOk.has(s.masterId) || hasSlot(ctx, s.masterId, LONG, true)),
+    );
+  };
+
   const usedPhones = new Set<string>();
   const newPhone = (): string => {
     for (;;) {
@@ -102,10 +130,11 @@ async function seedInTx(repo: Repo, today: string): Promise<void> {
     startMin: number,
     durationMin: number,
     zones: ZoneId[],
-    opts: { fourHands?: boolean; male?: boolean; status?: Booking['status'] } = {},
+    opts: { fourHands?: boolean; male?: boolean; status?: Booking['status']; keep?: Set<number> } = {},
   ): boolean => {
     const r = checkSlot(ctxOf(date), { masterId, startMin, durationMin, fourHands: opts.fourHands ?? false });
     if (!r.ok) return false;
+    const before = byDate.get(date) ?? [];
     const b: Booking = {
       id: planned.length + 1,
       createdAt: '',
@@ -123,7 +152,11 @@ async function seedInTx(repo: Repo, today: string): Promise<void> {
       forced: false,
       adminComment: null,
     };
-    byDate.set(date, [...(byDate.get(date) ?? []), b]);
+    byDate.set(date, [...before, b]);
+    if (opts.keep && !bookable(date, opts.keep)) {
+      byDate.set(date, before);
+      return false;
+    }
     planned.push(b);
     return true;
   };
@@ -143,29 +176,41 @@ async function seedInTx(repo: Repo, today: string): Promise<void> {
           break;
         }
   }
-  // one full-body booking
-  for (let start = 10 * H; start <= 14 * H; start += 30)
-    if (place(addDays(today, 4), masters[0].id, start, 180, ['full_body'])) break;
+  // one full-body booking, on the first day from today+4 that Мастер 1 works
+  fullBody: for (let offset = 4; offset < 14; offset++)
+    for (let start = 10 * H; start <= 14 * H; start += 30)
+      if (place(addDays(today, offset), masters[0].id, start, 180, ['full_body'])) break fullBody;
 
-  // random fill to a target table load per day
+  // Fill each day to a target table load. Bookings cluster next to each other (mornings a bit
+  // busier), and a placement is undone if it would take away a master's last long window.
   for (let offset = 0; offset < 14; offset++) {
     const date = addDays(today, offset);
-    const target = 40 + Math.floor(rnd() * 21);
-    for (let attempt = 0; attempt < 400 && tableLoad(ctxOf(date)) < target; attempt++) {
-      const working = masters.filter((m) => ctxOf(date).shifts.some((s) => s.masterId === m.id));
-      // keep each master under ~45% of their shift so free slots remain for clients
-      const open = working.filter((w) => {
-        const sh = ctxOf(date).shifts.find((x) => x.masterId === w.id)!;
-        return masterBusyMinutes(ctxOf(date), w.id) <= 0.45 * (sh.endMin - sh.startMin);
-      });
+    const ctx0 = ctxOf(date);
+    const keep = new Set(ctx0.shifts.filter((s) => hasSlot(ctx0, s.masterId, LONG, true)).map((s) => s.masterId));
+    const target = LOAD_MIN + Math.floor(rnd() * LOAD_SPAN);
+    for (let attempt = 0; attempt < 300 && tableLoad(ctxOf(date)) < target; attempt++) {
+      const ctx = ctxOf(date);
+      const open = ctx.shifts.filter(
+        (s) => masterBusyMinutes(ctx, s.masterId) < MASTER_CAP * (s.endMin - s.startMin),
+      );
       if (open.length === 0) break;
-      const m = pick(rnd, open);
+      const sh = pick(rnd, open);
+      const m = masters.find((x) => x.id === sh.masterId)!;
       const male = m.doesMale && rnd() < 0.18;
-      const dur = male ? pick(rnd, [60, 90, 120]) : pick(rnd, [30, 60, 60, 90, 90, 90, 120, 120]);
+      const dur = male ? pick(rnd, [60, 90, 120]) : pick(rnd, DURATIONS);
       const zones = male ? pick(rnd, MALE_ZONES) : pick(rnd, ZONE_SETS[dur]);
-      const slots = Math.floor((settings.closeMin - dur - earliest(date)) / 30) + 1;
-      const start = earliest(date) + Math.floor(rnd() * slots) * 30;
-      place(date, m.id, start, dur, zones, { male });
+      const from = Math.max(sh.startMin, earliest(date));
+      const slots = Math.floor((sh.endMin - dur - from) / 30) + 1;
+      if (slots <= 0) continue;
+      const own = ctx.bookings.filter((b) => b.status === 'active' && b.masterId === m.id);
+      let start: number;
+      if (own.length > 0 && rnd() < 0.6) {
+        const nb = pick(rnd, own);
+        start = rnd() < 0.5 ? nb.startMin + nb.durationMin : nb.startMin - dur;
+      } else {
+        start = from + Math.floor(rnd() ** 1.4 * slots) * 30; // skewed towards the morning
+      }
+      if (start >= from) place(date, m.id, start, dur, zones, { male, keep });
     }
   }
 
