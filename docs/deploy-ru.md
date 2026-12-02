@@ -22,7 +22,7 @@
 
 **Пришли мне:** адрес бота (например, `@electro_zapis_bot`).
 
-## Шаг 2. GitHub: место для кода
+## Шаг 2. GitHub: место для кода (уже сделано: github.com/asysoeva44-wq/electro-zapis)
 
 1. Зайди на [github.com](https://github.com) и нажми **Sign up**. Если аккаунт уже есть, просто войди.
 2. Справа вверху нажми **+** → **New repository**.
